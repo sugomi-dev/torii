@@ -28,7 +28,7 @@ export async function createApp(config: Config) {
   const accounts = new Accounts(config, store);
   const executor = new Executor({ config, store, runners, workspaces: new Workspaces(config.workspacesDir), accounts });
   executor.setMaxListeners(0);
-  const poller = new Poller(store, executor, accounts, config.includeTeams);
+  const poller = new Poller(store, executor, accounts, config.includeTeams, config.followQuietMs);
 
   const router = createRouter({ config, store, executor, poller, runners, accounts, claudeKey });
 

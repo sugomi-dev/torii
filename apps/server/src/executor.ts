@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { ENGINES, ENGINE_NAME } from "@torii/shared";
-import type { ChatMessage, Engine, Finding, FlowNode, LogLine, Pull, ReviewEvent, Run } from "@torii/shared";
+import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, ReviewEvent, Run, Thread } from "@torii/shared";
 import type { Accounts } from "./accounts.ts";
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
 import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
-import { flowWith } from "./flow.ts";
-import { GitHubError } from "./github.ts";
-import { CHAT_SCHEMA, REVIEW_SCHEMA, chatPrompt, reviewPrompt } from "./prompts.ts";
+import { DEFAULT_FLOW, FOLLOW_FLOW, flowWith } from "./flow.ts";
+import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen, news, openThreads, undoThreadChanges, withVerdicts } from "./follow.ts";
+import { type GitHub, GitHubError } from "./github.ts";
+import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
 import { Refused, type Runners } from "./runner-client.ts";
 import type { Workspaces } from "./workspace.ts";
 
@@ -55,15 +56,37 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     this.#slots = new Slots(deps.config.maxReviews);
   }
 
+  /** What the next round of a pull request that is being followed starts from. */
+  async #followUp(pull: Pull): Promise<{ follow: FollowUp; seen: () => Promise<void> } | null> {
+    const { store } = this.#d;
+    const known = await store.follow(pull.repo, pull.number);
+    if (!known) return null;
+    const talk = await (await this.#account()).github.conversation(pull.repo, pull.number);
+    const threads = openThreads(talk, known.state);
+    return {
+      follow: { sha: known.state.reviewedSha, threads, comments: talk.comments.filter((c) => c.author === talk.author && c.author !== talk.viewer).map(({ author, text }) => ({ author, text })) },
+      seen: () => store.patchFollow(pull.repo, pull.number, markSeen(talk, known.state, threads, pull.headSha)),
+    };
+  }
+
+  async #account() {
+    const a = await this.#d.accounts.get();
+    if (!a) throw new Refused("GitHub is disconnected. Sign in again.");
+    return a;
+  }
+
+  /** A first review, or another round if the last one left something open. */
   async start(pull: Pull): Promise<string> {
     const id = randomUUID();
     const { store, runners } = this.#d;
-    const flow = flowWith(await store.reviewers());
+    const again = await this.#followUp(pull);
+    const flow = flowWith(await store.reviewers(), again ? FOLLOW_FLOW : DEFAULT_FLOW);
     // A step whose AI is not connected goes to one that is, instead of failing.
     const ready = (await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? [e] : [])))).flat();
     const moved = flow.nodes.filter((n) => n.engine && ready.length && !ready.includes(n.engine))
       .map((n) => { const from = n.engine!; n.engine = ready[0]!; return { node: n, from }; });
-    if (!(await store.createRun(id, pull, flow))) throw new Refused("This pull request already has a review in progress.");
+    if (!(await store.createRun(id, pull, flow, again?.follow))) throw new Refused("This pull request already has a review in progress.");
+    await again?.seen();
     for (const { node, from } of moved) this.#log(id, node.id, "warn", `${ENGINE_NAME[from]} is not connected, so ${ENGINE_NAME[node.engine!]} does this step.`);
     await this.#locked(id, () => this.#tick(id));
     return id;
@@ -111,14 +134,85 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     });
   }
 
-  approve(runId: string, decision: { event: ReviewEvent; body: string; selected: string[] }) {
+  /** The author pushed or answered after this round started, so its conclusions may be old. */
+  async stale(run: Run): Promise<boolean> {
+    const { repo, number, headSha } = run.pull;
+    const talk = await (await this.#account()).github.conversation(repo, number);
+    const known = run.follow && (await this.#d.store.follow(repo, number));
+    return known ? news(talk, known.state, openThreads(talk, known.state)) !== null : talk.head !== headSha;
+  }
+
+  /** Writes the text that opens the review, from what is about to be published. Changes nothing. */
+  async writeMessage(runId: string, decision: Decision): Promise<string> {
+    const { runners } = this.#d;
+    const { run, node, findings, threads } = await this.#waiting(runId);
+    const ready = await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? e : null)));
+    const engine = ready.find((e) => e);
+    if (!engine) throw new Refused("No AI is connected.");
+    const decided = threads.map((t) => ({ ...t, close: false, reply: "", ...decision.threads.find((d) => d.id === t.id) }));
+    const prompt = messagePrompt(run.pull, decision.event, findings.filter((f) => decision.selected.includes(f.id)), decided, decision.body.trim(), await this.language());
+    const { output } = await runners.run({ engine, runId, prompt, schema: MESSAGE_SCHEMA }, (kind, text) => this.#log(runId, node.id, kind, text), AbortSignal.timeout(3 * 60_000))
+      .catch((e) => { throw new Refused(messageOf(e)); });
+    const message = typeof output?.message === "string" ? output.message.trim() : "";
+    if (!message) throw new Refused("The AI did not write a message. Try again.");
+    return message;
+  }
+
+  /** Drops a round for a new one that starts from how the pull request is now. */
+  async refresh(runId: string): Promise<string> {
+    const run = await this.#openRun(runId);
+    const pull = await (await this.#account()).github.pull(run.pull.repo, run.pull.number);
+    await this.discard(runId);
+    return this.start(pull);
+  }
+
+  /** After the first review, decides the rounds the user left to it. Whatever goes wrong leaves the round waiting for the user. */
+  async #autopilot(runId: string) {
+    const { store } = this.#d;
+    try {
+      const run = await this.#openRun(runId);
+      const state = run.follow && (await store.follow(run.pull.repo, run.pull.number))?.state;
+      if (!state?.auto) return;
+      const { node, findings, threads } = await this.#waiting(runId);
+      const from = run.flow.edges.find((e) => e.to === node.id)!.from;
+      const missing = (await store.nodes(runId)).find((n) => n.nodeId === from)!.output.missing;
+      const next = autoDecision({ threads, findings, missing, own: await this.isOwn(run), rounds: state.autoRounds ?? 0 });
+      if (next && typeof next === "object") {
+        // Not worth stopping for.
+        next.body = await this.writeMessage(runId, next).catch((e) => { this.#log(runId, node.id, "warn", messageOf(e)); return ""; });
+      }
+      // The last thing before publishing, because what comes before takes a while.
+      if (await this.stale(run)) {
+        this.#log(runId, node.id, "info", "Something new happened meanwhile. Another round will check it.");
+        return await this.discard(runId);
+      }
+      if (typeof next === "string") {
+        await this.#locked(runId, async () => {
+          const now = await this.#waiting(runId);
+          await store.setNode(runId, node.id, "waiting", { output: { findings: now.findings, threads: now.threads, autopilot: next } });
+          this.emit("event", { type: "change", runId });
+        });
+      } else if (next) await this.approve(runId, next, { on: true, decided: true });
+      else {
+        this.#log(runId, node.id, "info", "Nothing to answer in this round.");
+        await this.discard(runId);
+      }
+    } catch (e) {
+      if (!(e instanceof Refused)) console.error(`The autopilot stopped at ${runId}:`, e);
+    }
+  }
+
+  approve(runId: string, decision: Decision, auto = { on: false, decided: false }) {
     return this.#locked(runId, async () => {
-      const { run, node, findings } = await this.#waiting(runId);
+      const { run, node, findings, threads: open } = await this.#waiting(runId);
       if (decision.event !== "COMMENT" && (await this.isOwn(run))) throw new Refused("GitHub only allows comments on your own pull request.");
       const chosen = findings.filter((f) => decision.selected.includes(f.id));
-      if (decision.event !== "APPROVE" && !chosen.length && !decision.body.trim()) throw new Refused("Write a message or select a finding.");
+      const threads = open.map((t) => { const d = decision.threads.find((x) => x.id === t.id); return d ? { ...t, reply: d.reply.trim(), close: d.close } : { ...t, reply: "", close: false }; });
+      // Answers alone are enough to publish, but GitHub wants a reason to ask for changes.
+      const answers = decision.event === "COMMENT" && threads.some((t) => t.reply || t.close);
+      if (decision.event !== "APPROVE" && !chosen.length && !decision.body.trim() && !answers) throw new Refused("Write a message or select a finding.");
       if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
-      await this.#d.store.setNode(runId, node.id, "done", { output: { findings, decision } });
+      await this.#d.store.setNode(runId, node.id, "done", { output: { findings, threads, decision: { event: decision.event, body: decision.body, selected: decision.selected, auto } } });
       await this.#d.store.setRun(runId, "running");
       await this.#tick(runId);
     });
@@ -136,7 +230,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       const stateOf = (id: string) => states.find((s) => s.nodeId === id)!;
       const next = (id: string) => run.flow.edges.filter((e) => e.from === id).map((e) => this.#nodeOf(run, e.to));
       const node = run.flow.nodes.find((n) => n.id === nodeId);
-      if (node?.type !== "review") throw new Refused("Only a reviewer can run again.");
+      if (node?.type !== "review" && node?.type !== "recheck") throw new Refused("Only a reviewer can run again.");
       if (!["done", "failed"].includes(stateOf(nodeId).status)) throw new Refused("This step is not finished yet.");
       if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
 
@@ -150,9 +244,9 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         const approval = next(merge.id)[0]!;
         const decision = stateOf(approval.id);
         if (status !== "done" || decision.status !== "waiting") throw new Refused("This review is not waiting for you.");
-        const { findings } = decision.output;
-        await store.setNode(runId, merge.id, "pending", { output: { again: [nodeId], findings } });
-        await store.setNode(runId, approval.id, "pending", { output: { findings } });
+        const { findings, threads } = decision.output;
+        await store.setNode(runId, merge.id, "pending", { output: { again: [nodeId], findings, threads } });
+        await store.setNode(runId, approval.id, "pending", { output: { findings, threads } });
       }
       await store.setNode(runId, nodeId, "pending", { output: null });
       await store.setFlow(runId, { ...run.flow, nodes: run.flow.nodes.map((n) => (n.id !== nodeId || n.engine === engine ? n : { ...n, engine, model: undefined })) });
@@ -170,7 +264,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   chat(runId: string, engine: Engine, text: string) {
     const { store } = this.#d;
     return this.#locked(runId, async () => {
-      const { run, node, findings } = await this.#waiting(runId);
+      const { run, node, findings, threads } = await this.#waiting(runId);
       if (this.#chats.has(runId)) throw new Refused("Wait for the current answer.");
       await store.addMessage(runId, { role: "user", engine, text, status: "done" });
       const history = (await store.messages(runId)).filter((m) => m.status === "done");
@@ -178,17 +272,17 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       const abort = new AbortController();
       this.#chats.set(runId, abort);
       this.emit("event", { type: "change", runId: runId });
-      void this.#answer({ run, node, findings, history, engine, id, abort });
+      void this.#answer({ run, node, findings, threads, history, engine, id, abort });
     });
   }
 
-  async #answer(a: { run: Run; node: FlowNode; findings: Finding[]; history: ChatMessage[]; engine: Engine; id: number; abort: AbortController }) {
+  async #answer(a: { run: Run; node: FlowNode; findings: Finding[]; threads: Thread[]; history: ChatMessage[]; engine: Engine; id: number; abort: AbortController }) {
     const { store, runners, workspaces } = this.#d;
     const runId = a.run.id;
     let result: { output: any } | { failure: unknown };
     try {
       result = await runners.run(
-        { engine: a.engine, runId, prompt: chatPrompt(a.run.pull, a.findings, a.history, await this.language()), schema: CHAT_SCHEMA },
+        { engine: a.engine, runId, prompt: chatPrompt(a.run.pull, a.findings, a.threads, a.history, await this.language(), !!a.run.follow), schema: CHAT_SCHEMA },
         (kind, line) => this.#log(runId, a.node.id, kind, line), a.abort.signal);
     } catch (failure) { result = { failure }; }
 
@@ -197,11 +291,13 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         if ("failure" in result) throw result.failure;
         a.abort.signal.throwIfAborted();
         const { output } = result;
-        const { node, findings } = await this.#waiting(runId);
-        const used = (await store.messages(runId)).flatMap((m) => m.changes.flatMap((c) => c.before ?? c.after ?? []));
+        const { node, findings, threads } = await this.#waiting(runId);
+        const used = (await store.messages(runId)).flatMap((m) => m.changes.flatMap((c) => (c.action === "thread" ? [] : c.before ?? c.after ?? [])));
         const next = applyChanges(findings, output?.changes, `${ENGINE_NAME[a.engine]} in discussion`, await workspaces.diff(runId), used);
-        if (next.changes.length) await store.setNode(runId, node.id, "waiting", { output: { findings: next.findings } });
-        await store.setMessage({ id: a.id, text: String(output?.reply ?? ""), status: "done", changes: next.changes });
+        const decided = applyThreadChanges(threads, output?.threads);
+        const changes = [...next.changes, ...decided.changes];
+        if (changes.length) await store.setNode(runId, node.id, "waiting", { output: { findings: next.findings, threads: decided.threads } });
+        await store.setMessage({ id: a.id, text: String(output?.reply ?? ""), status: "done", changes });
       } catch (e) {
         if (!this.#stopped) await store.setMessage({ id: a.id, text: a.abort.signal.aborted ? "Stopped." : messageOf(e), status: "failed", changes: [] });
       } finally { this.#chats.delete(runId); }
@@ -215,12 +311,12 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   undo(runId: string, messageId: number, changeId?: string) {
     const { store } = this.#d;
     return this.#locked(runId, async () => {
-      const { node, findings } = await this.#waiting(runId);
+      const { node, findings, threads } = await this.#waiting(runId);
       if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
       const message = (await store.messages(runId)).find((m) => m.id === messageId);
       const changes = message?.changes.filter((c) => !c.undone && (!changeId || c.id === changeId)) ?? [];
       if (!message || !changes.length) throw new Refused("This change was already undone.");
-      await store.setNode(runId, node.id, "waiting", { output: { findings: undoChanges(findings, changes) } });
+      await store.setNode(runId, node.id, "waiting", { output: { findings: undoChanges(findings, changes), threads: undoThreadChanges(threads, changes) } });
       for (const c of changes) c.undone = true;
       await store.setMessage(message);
       this.emit("event", { type: "change", runId });
@@ -242,11 +338,11 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     return run;
   }
 
-  async #waiting(runId: string): Promise<{ run: Run; node: FlowNode; findings: Finding[] }> {
+  async #waiting(runId: string): Promise<{ run: Run; node: FlowNode; findings: Finding[]; threads: Thread[] }> {
     const run = await this.#openRun(runId);
     const state = (await this.#d.store.nodes(runId)).find((n) => n.status === "waiting");
     if (!state) throw new Refused("This review is not waiting for you.");
-    return { run, node: this.#nodeOf(run, state.nodeId), findings: state.output.findings };
+    return { run, node: this.#nodeOf(run, state.nodeId), findings: state.output.findings, threads: state.output.threads ?? [] };
   }
 
   /** One at a time, so the lines keep their order. */
@@ -323,6 +419,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       }
       await this.#tick(run.id);
     });
+    if ("output" in result && node.type === "approval" && !signal.aborted) await this.#autopilot(run.id);
   }
 
   async #work(run: Run, node: FlowNode, signal: AbortSignal): Promise<unknown> {
@@ -330,25 +427,34 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     const states = await store.nodes(run.id);
     const inputs = run.flow.edges.filter((e) => e.to === node.id)
       .map((e) => ({ node: this.#nodeOf(run, e.from), state: states.find((s) => s.nodeId === e.from)! }));
-    const account = async () => {
-      const a = await this.#d.accounts.get();
-      if (!a) throw new Refused("GitHub is disconnected. Sign in again.");
-      return a;
-    };
 
     switch (node.type) {
       case "checkout": {
-        const { github, token } = await account();
+        const { github, token } = await this.#account();
         this.#log(run.id, node.id, "info", `Fetching ${run.pull.repo}#${run.pull.number} at ${run.pull.headSha.slice(0, 7)}`);
-        const stats = await workspaces.checkout(run.id, run.pull, await github.mergeBase(run.pull), config.github.webUrl, token, signal);
+        const stats = await workspaces.checkout(run.id, run.pull, await github.mergeBase(run.pull), config.github.webUrl, token, signal, run.follow?.sha);
+        if (run.follow && !stats.compared) this.#log(run.id, node.id, "warn", "The last reviewed commit is gone, so the whole pull request counts as changed.");
         this.#log(run.id, node.id, "info", `${stats.files} files, +${stats.additions} -${stats.deletions}`);
         return stats;
       }
-      case "review":
+      case "recheck": {
+        const follow = run.follow!;
+        if (!follow.threads.length) return { threads: [] };
         return this.#slots.use(async () => {
           signal.throwIfAborted();
           const { output, usage } = await runners.run(
-            { engine: node.engine!, runId: run.id, prompt: reviewPrompt(run.pull, node.prompt!, await this.language()), schema: REVIEW_SCHEMA, model: node.model },
+            { engine: node.engine!, runId: run.id, prompt: recheckPrompt(run.pull, follow, await this.language()), schema: RECHECK_SCHEMA, model: node.model },
+            (kind, text) => this.#log(run.id, node.id, kind, text), signal);
+          return { threads: withVerdicts(follow.threads, output?.threads), usage };
+        });
+      }
+      case "review":
+        if (run.follow?.sha === run.pull.headSha) return { summary: "The code did not change since the last review.", findings: [] };
+        return this.#slots.use(async () => {
+          signal.throwIfAborted();
+          const known = [...(await store.known(run.pull.repo, run.pull.number)), ...(run.follow?.threads ?? []).map(({ path, line, title }) => ({ path, line, title }))];
+          const { output, usage } = await runners.run(
+            { engine: node.engine!, runId: run.id, prompt: reviewPrompt(run.pull, node.prompt!, await this.language(), !!run.follow, known), schema: REVIEW_SCHEMA, model: node.model },
             (kind, text) => this.#log(run.id, node.id, kind, text), signal);
           if (!Array.isArray(output?.findings)) throw new Error("The reviewer's answer has no list of findings.");
           return { summary: String(output.summary ?? ""), findings: output.findings, usage };
@@ -356,23 +462,56 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       case "merge": {
         const diff = await workspaces.diff(run.id);
         // On a second attempt, only the reviewers that ran again and finished have something new.
-        const before: { again: string[]; findings: Finding[] } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
-        const done = inputs.filter((i) => i.state.status === "done" && (!before?.again || before.again.includes(i.node.id)));
+        const before: { again: string[]; findings: Finding[]; threads: Thread[] } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
+        const recheck = inputs.find((i) => i.node.type === "recheck");
+        // Failed: they still have to be decided, just without a conclusion.
+        const threads: Thread[] = recheck?.state.status === "done" && (!before?.again || before.again.includes(recheck.node.id)) ? recheck.state.output.threads
+          : before?.again ? before.threads : run.follow?.threads ?? [];
+        const done = inputs.filter((i) => i.node.type === "review" && i.state.status === "done" && (!before?.again || before.again.includes(i.node.id)));
         const seen = before?.again ? before.findings : [];
         const kept = done.reduce((list, i) => list.flatMap((f) => withoutSource(f, i.node.label) ?? []), seen);
         const findings = mergeFindings(done.flatMap(({ node: from, state }) =>
           state.output.findings.map((f: unknown) => normalize(f, from.label, diff))), kept, seen);
-        return { findings, missing: inputs.filter((i) => i.state.status !== "done").map((i) => i.node.label) };
+        return { findings, threads, missing: inputs.filter((i) => i.state.status !== "done").map((i) => i.node.label) };
       }
       case "approval":
-        return { findings: inputs[0]!.state.output.findings };
+        return { findings: inputs[0]!.state.output.findings, threads: inputs[0]!.state.output.threads };
       case "publish": {
-        const { findings, decision } = inputs[0]!.state.output;
-        const chosen = findings.filter((f: Finding) => decision.selected.includes(f.id));
-        const url = await (await account()).github.submitReview(run.pull, toReview(run.pull.headSha, decision.event, decision.body, chosen));
-        this.#log(run.id, node.id, "info", `Published: ${url}`);
-        return { url };
+        const { findings, threads = [], decision }: { findings: Finding[]; threads?: Thread[]; decision: { event: ReviewEvent; body: string; selected: string[]; auto?: { on: boolean; decided: boolean } } } = inputs[0]!.state.output;
+        const chosen = findings.filter((f) => decision.selected.includes(f.id));
+        const { github } = await this.#account();
+        // The review goes first: it is what GitHub may refuse, and then nothing was posted yet.
+        const loose = threads.filter((t) => !t.node && t.reply).map((t) => `**${t.title}**\n\n${t.reply}`);
+        const body = [decision.body.trim(), ...loose].filter(Boolean).join("\n\n");
+        const url = chosen.length || body || decision.event !== "COMMENT"
+          ? await github.submitReview(run.pull, toReview(run.pull.headSha, decision.event, body, chosen)) : null;
+        if (url) this.#log(run.id, node.id, "info", `Published: ${url}`);
+        const problems = await this.#answerThreads(run, node, github, threads);
+
+        const before = await store.follow(run.pull.repo, run.pull.number);
+        const state = decision.event === "APPROVE" ? null : afterReview(before?.state ?? null, { headSha: run.pull.headSha, startedAt: run.createdAt }, chosen, threads, decision.auto ?? { on: false, decided: false });
+        if (state) await store.saveFollow({ repo: run.pull.repo, number: run.pull.number, runId: run.id, state });
+        else await store.removeFollow(run.pull.repo, run.pull.number);
+        return { url: url ?? run.pull.url, problems };
       }
     }
+  }
+
+  /** Something may already be posted, so what fails here is reported instead of failing the step. */
+  async #answerThreads(run: Run, node: FlowNode, github: GitHub, threads: Thread[]) {
+    const problems: { kind: "reply" | "close"; title: string; url: string | null; error: string }[] = [];
+    for (const t of threads) {
+      if (!t.node) continue;
+      const attempt = async (kind: "reply" | "close", work: Promise<void>) => {
+        try { await work; return true; } catch (e) {
+          problems.push({ kind, title: t.title, url: t.url, error: messageOf(e) });
+          this.#log(run.id, node.id, "warn", `${t.title}: ${messageOf(e)}`);
+          return false;
+        }
+      };
+      if (t.reply && !(await attempt("reply", github.replyTo(t.node, t.reply)))) continue;
+      if (t.close && !t.resolved) await attempt("close", github.resolve(t.node));
+    }
+    return problems;
   }
 }

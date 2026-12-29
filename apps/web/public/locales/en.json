@@ -1,72 +1,186 @@
 {
-  "status": { "pending": "Not started", "running": "Running", "waiting": "Waiting for you", "done": "Done", "failed": "Failed", "skipped": "Skipped", "discarded": "Discarded", "cancelled": "Cancelled" },
-  "severity": { "critical": "critical", "high": "high", "medium": "medium", "low": "low" },
+  "status": {
+    "pending": "Not started",
+    "running": "Running",
+    "waiting": "Waiting for you",
+    "done": "Done",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "discarded": "Discarded",
+    "cancelled": "Cancelled"
+  },
+  "severity": {
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low"
+  },
   "common": {
-    "loading": "Loading…", "openSettings": "Open Settings", "openOnGitHub": "Open the review on GitHub", "by": "by {{author}}",
-    "notConnected": "{{name}} (not connected)", "cantReview_one": "{{names}} can't review yet.", "cantReview_other": "{{names}} can't review yet.", "noRepository": "Torii can't see any repository yet."
+    "loading": "Loading…",
+    "openSettings": "Open Settings",
+    "openOnGitHub": "Open the review on GitHub",
+    "by": "by {{author}}",
+    "notConnected": "{{name}} (not connected)",
+    "cantReview_one": "{{names}} can't review yet.",
+    "cantReview_other": "{{names}} can't review yet.",
+    "noRepository": "Torii can't see any repository yet."
   },
   "welcome": {
     "intro": "Pull requests that ask for your review get one here first. You decide what goes to GitHub.",
     "create": "First, create a GitHub App of your own. Sign in to GitHub as <b>{{owner}}</b> and confirm. It can only:",
-    "canReview": "read pull requests and post reviews", "canRead": "read code, never change it", "choose": "You choose the repositories it can reach.",
-    "createButton": "Create the GitHub App", "signIn": "Sign in with GitHub",
-    "errors": { "owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again.", "app": "GitHub did not finish creating the app. Try again." }
+    "canReview": "read pull requests and post reviews",
+    "canRead": "read code, never change it",
+    "choose": "You choose the repositories it can reach.",
+    "createButton": "Create the GitHub App",
+    "signIn": "Sign in with GitHub",
+    "errors": {"owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again.", "app": "GitHub did not finish creating the app. Try again."}
   },
   "home": {
-    "title": "Reviews", "homeLink": "Torii, all reviews", "all": "All reviews", "checked": "Checked GitHub {{when}}", "checking": "Checking GitHub…", "checkNow": "Check now",
-    "requested": "Requested", "requestedEmpty": "New requests start a review on their own.", "review": "Review", "starting": "Starting…",
-    "running": "Reviewing", "runningEmpty": "Nothing running.", "workingOn": "Working on: {{steps}}",
-    "waiting": "Waiting for you", "waitingEmpty": "Nothing needs your decision.",
-    "finished": "Finished", "finishedEmpty": "None yet.", "showMore": "Show {{n}} more", "noFindings": "No findings",
-    "failed_one": "{{steps}} failed", "failed_other": "{{steps}} failed"
+    "title": "Reviews",
+    "homeLink": "Torii, all reviews",
+    "all": "All reviews",
+    "checked": "Checked GitHub {{when}}",
+    "checking": "Checking GitHub…",
+    "checkNow": "Check now",
+    "requested": "Requested",
+    "requestedEmpty": "New requests start a review on their own.",
+    "review": "Review",
+    "starting": "Starting…",
+    "running": "Reviewing",
+    "runningEmpty": "Nothing running.",
+    "workingOn": "Working on: {{steps}}",
+    "waiting": "Waiting for you",
+    "waitingEmpty": "Nothing needs your decision.",
+    "finished": "Finished",
+    "finishedEmpty": "None yet.",
+    "showMore": "Show {{n}} more",
+    "noFindings": "No findings",
+    "failed_one": "{{steps}} failed",
+    "failed_other": "{{steps}} failed",
+    "following": "Waiting for the author",
+    "followingEmpty": "No published review has open findings."
   },
   "run": {
-    "cancel": "Cancel review", "again": "Review again", "close": "Close", "closeHint": "Back to all reviews. Nothing is lost.",
-    "files_one": "{{count}} file", "files_other": "{{count}} files", "findings_one": "{{count}} finding", "findings_other": "{{count}} findings", "onGitHub": "On GitHub"
+    "cancel": "Cancel review",
+    "again": "Review again",
+    "close": "Close",
+    "closeHint": "Back to all reviews. Nothing is lost.",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "findings_zero": "0 findings",
+    "findings_one": "{{count}} finding",
+    "findings_other": "{{count}} findings",
+    "onGitHub": "On GitHub",
+    "threads_zero": "0 open findings",
+    "threads_one": "{{count}} open finding",
+    "threads_other": "{{count}} open findings"
   },
   "step": {
-    "runAgain": "Run again", "with": "with", "replaces": "Replaces only what {{step}} found. The other findings and the discussion stay.",
-    "noAI": "No AI is connected.", "tokens": "{{n}} tokens", "instructions": "Instructions", "log": "Log"
+    "runAgain": "Run again",
+    "with": "with",
+    "replaces": "Replaces only what {{step}} found. The other findings and the discussion stay.",
+    "noAI": "No AI is connected.",
+    "tokens": "{{n}} tokens",
+    "instructions": "Instructions",
+    "log": "Log",
+    "rechecks": "Checks the open findings again. The new problems and the discussion stay."
   },
-  "finding": { "by": "Found by {{source}}", "notInline": "Goes in the review's text, because the line is not in the diff.", "include": "Include: {{title}}", "changed": "changed now" },
+  "finding": {
+    "by": "Found by {{source}}",
+    "notInline": "Goes in the review's text, because the line is not in the diff.",
+    "include": "Include: {{title}}",
+    "changed": "changed now"
+  },
   "decision": {
-    "title": "Findings", "notPosted": "Nothing was posted.", "incomplete_one": "Incomplete: {{steps}} failed.", "incomplete_other": "Incomplete: {{steps}} failed.",
-    "seeWhy": "See why", "seeWhyOrRun": "See why or run it again", "runningAgain": "Running again: {{steps}}. You can decide when it finishes.",
-    "nothing": "The reviewers found nothing to report.", "nothingPartial": "The reviewers that finished found nothing to report.",
-    "message": "Message (optional with findings)", "reviewAs": "Review as", "own": "This is your own pull request, so GitHub only allows comments.",
-    "event": { "REQUEST_CHANGES": "Request changes", "COMMENT": "Comment", "APPROVE": "Approve" },
-    "publish": { "REQUEST_CHANGES": "Request changes on GitHub", "COMMENT": "Comment on GitHub", "APPROVE": "Approve on GitHub" },
-    "publishWith": "{{action}} with {{n}}", "editing": "The AI is working on the list. You can publish when it answers.", "discard": "Discard review", "chose": "You chose: {{event}}. Findings included: {{n}} of {{total}}."
+    "title": "Findings",
+    "notPosted": "Nothing was posted.",
+    "incomplete_one": "Incomplete: {{steps}} failed.",
+    "incomplete_other": "Incomplete: {{steps}} failed.",
+    "seeWhy": "See why",
+    "seeWhyOrRun": "See why or run it again",
+    "runningAgain": "Running again: {{steps}}. You can decide when it finishes.",
+    "nothing": "The reviewers found nothing to report.",
+    "nothingPartial": "The reviewers that finished found nothing to report.",
+    "message": "Message", "write": "Write it for me", "improve": "Improve it", "writing": "Writing…", "writeHint": "Written from what you decided below and in the list. You can edit it before publishing.",
+    "reviewAs": "Review as",
+    "own": "This is your own pull request, so GitHub only allows comments.",
+    "event": {"REQUEST_CHANGES": "Request changes", "COMMENT": "Comment", "APPROVE": "Approve"},
+    "publish": {"REQUEST_CHANGES": "Request changes on GitHub", "COMMENT": "Comment on GitHub", "APPROVE": "Approve on GitHub"},
+    "publishWith": "{{action}} with {{n}}",
+    "editing": "The AI is working on the list. You can publish when it answers.",
+    "discard": "Discard review",
+    "chose": "You chose: {{event}}. Findings included: {{n}} of {{total}}."
   },
   "chat": {
-    "title": "Discussion", "hint": "Ask about the findings, or ask to add, remove, translate, reword or change the severity. The list changes right away, and it is what gets published.", "none": "There was no discussion.",
-    "you": "You", "thinking": "Reading the code…", "message": "Message", "placeholder": "Put the findings in Portuguese and make f3 low", "who": "Who answers", "stop": "Stop", "send": "Send",
-    "action": { "add": "Added", "update": "Changed", "remove": "Removed" },
-    "before": "How it was", "undo": "Undo", "undoLabel": "Undo: {{title}}", "undoAll": "Undo all", "undone": "Undone"
+    "title": "Discussion",
+    "hint": "Ask about the findings, or ask to add, remove, translate, reword or change the severity. The list changes right away, and it is what gets published.",
+    "none": "There was no discussion.",
+    "you": "You",
+    "thinking": "Reading the code…",
+    "message": "Message",
+    "placeholder": "Put the findings in Portuguese and make f3 low",
+    "who": "Who answers",
+    "stop": "Stop",
+    "send": "Send",
+    "action": {"add": "Added", "update": "Changed", "remove": "Removed", "thread": "Decided"},
+    "before": "How it was",
+    "undo": "Undo",
+    "undoLabel": "Undo: {{title}}",
+    "undoAll": "Undo all",
+    "undone": "Undone"
   },
   "settings": {
-    "title": "Settings", "back": "Back to reviews",
-    "github": {
-      "signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.",
-      "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.",
-      "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}",
-      "add": "Add an account or organization", "choose": "Choose repositories", "app": "App settings on GitHub", "signOut": "Sign out of this browser",
-      "permission": { "pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details" },
-      "access": { "read": "read only", "write": "read and write", "admin": "full control" }
-    },
-    "claude": {
-      "usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key",
-      "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead",
-      "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."
-    },
-    "codex": {
-      "about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again",
-      "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"
-    },
-    "reviewers": { "title": "Who reviews", "about": "For new reviews. If the one you chose is not connected, the other does the step.", "label": "Who reviews: {{step}}" },
-    "language": {
-      "title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request",
-      "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."
-    }
+    "title": "Settings",
+    "back": "Back to reviews",
+    "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "app": "App settings on GitHub", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
+    "claude": {"usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
+    "codex": {"about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
+    "reviewers": {"title": "Who reviews", "about": "For new reviews. If the one you chose is not connected, the other does the step.", "label": "Who reviews: {{step}}"},
+    "language": {"title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request", "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."}
+  },
+  "follow": {
+    "waiting_one": "Waiting for the author, {{count}} finding open",
+    "waiting_other": "Waiting for the author, {{count}} findings open",
+    "open_one": "{{count}} finding open",
+    "open_other": "{{count}} findings open",
+    "rounds": "Rounds:",
+    "check": "Check now",
+    "checkHint": "Torii does it by itself when the author answers or pushes code.",
+    "stop": "Stop following"
+  },
+  "thread": {
+    "title": "Open findings",
+    "newProblems": "New problems",
+    "none": "Nothing was open.",
+    "verdict": {"fixed": "fixed", "not_a_problem": "not a problem", "accepted": "accepted", "open": "still open", "unchecked": "not checked"},
+    "youDecide": "The author takes this risk. If you agree, close it.",
+    "resolvedByOthers": "Somebody already closed it on GitHub.",
+    "conversation_one": "Finding and {{count}} answer",
+    "conversation_other": "Finding and {{count}} answers",
+    "reply": "Your answer on GitHub",
+    "replyInReview": "Your answer, in the text of the review",
+    "noReply": "No answer",
+    "close": "Close this finding",
+    "closes": "Closed in this round.",
+    "summary": "Closes {{closing}}, answers {{replying}}, leaves {{open}} open.",
+    "problems": "The review was published, but GitHub refused this. Finish it there:",
+    "problem": {"reply": "Answer", "close": "Close"}
+  },
+  "stale": {
+    "text": "The author pushed code or answered after this was checked.",
+    "refresh": "Update the round",
+    "anyway": "Publish anyway",
+    "hint": "Updating checks everything again and drops what you decided here."
+  },
+  "auto": {
+    "title": "Autopilot",
+    "label": "Take it from here",
+    "short": "Autopilot",
+    "tag": "autopilot",
+    "default": "Turn it on for new reviews",
+    "about": "In the next rounds, Torii answers and closes the findings by itself, posts new problems, and approves when everything is solved. You are only called for what the author won't fix, or if something fails.",
+    "risk": "It publishes and approves in your name. The first review is always yours to decide, and you can change this in each one.",
+    "decided": "Decided by the autopilot.",
+    "stop": {"accepted": "The autopilot left this for you: what is missing is a risk the author wants to take. Close it to agree.", "failed": "The autopilot left this for you: a step failed, so not everything was checked.", "limit": "The autopilot left this for you: it already went through too many rounds here."}
   }
 }

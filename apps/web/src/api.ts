@@ -47,4 +47,6 @@ export function useServerEvents(active: boolean) {
 export const useSetup = () => useQuery(trpc.setup.queryOptions());
 export const useAppState = () => useQuery(trpc.state.queryOptions());
 export const useRun = (id: string) => useQuery(trpc.run.get.queryOptions({ id }));
+/** Whether the author did something after this round started. Asks GitHub, so only while it matters. */
+export const useStale = (id: string, waiting: boolean) => useQuery(trpc.run.stale.queryOptions({ id }, { enabled: waiting, staleTime: 30_000, refetchInterval: 60_000 })).data === true && waiting;
 export const useLogs = (id: string, node: string) => useQuery(trpc.run.logs.queryOptions({ id, node }, { staleTime: 0 })).data ?? [];

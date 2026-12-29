@@ -13,7 +13,15 @@ else {
   out({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "diff.patch" } }] } });
   const usage = { input_tokens: 10, output_tokens: 5 };
   const f = { path: "sum.js", line: 2, severity: "high", title: "Subtracts instead of adding", body: "Use +." };
-  const structured_output = prompt.includes("<conversation>")
+  const open = /<open_findings>([^]*)<\/open_findings>/.exec(prompt)?.[1];
+  const structured_output = open
+    // Fixed only if the code says so, not the author.
+    ? { threads: JSON.parse(open).map((t) => (readFileSync("src/sum.js", "utf8").includes("a + b") && existsSync("since.patch")
+        ? { id: t.id, verdict: "fixed", reason: "It adds now.", reply: "Thanks!" }
+        : { id: t.id, verdict: "open", reason: "Still subtracts.", reply: t.replies.length ? "It still subtracts." : "" })) }
+    : prompt.includes("<decision>") ? { message: `${/about to (\w+)/.exec(prompt)[1]}: ${/<draft>\n(.*)/.exec(prompt)?.[1] ?? "written"}` }
+    : prompt.includes("ACCEPT IT") ? { reply: "Done.", changes: [], threads: [{ id: "t1", verdict: "accepted", reason: "You accept it.", reply: "Fine by me.", close: true }] }
+    : prompt.includes("<conversation>")
     ? { reply: "You are right.", changes: [
         { action: "update", findingId: "f1", finding: { ...f, severity: "low" } },
         { action: "add", findingId: null, finding: { ...f, line: null, title: "No tests" } },

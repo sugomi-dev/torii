@@ -19,8 +19,8 @@ export class Workspaces {
   async remove(runId: string) { await rm(this.dir(runId), { recursive: true, force: true }); }
   async diff(runId: string): Promise<ParsedDiff> { return parseDiff(await readFile(join(this.dir(runId), "raw.diff"), "utf8")); }
 
-  async checkout(runId: string, pull: Pull, mergeBase: string, webUrl: string, token: string, signal: AbortSignal) {
-    for (const sha of [pull.headSha, mergeBase]) if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error("GitHub returned an invalid commit id.");
+  async checkout(runId: string, pull: Pull, mergeBase: string, webUrl: string, token: string, signal: AbortSignal, since: string | null = null) {
+    for (const sha of [pull.headSha, mergeBase, ...(since ? [since] : [])]) if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error("GitHub returned an invalid commit id.");
     await this.remove(runId);
     const dir = this.dir(runId);
     const src = join(dir, "view", "src");
@@ -43,6 +43,13 @@ export class Workspaces {
     const parsed = parseDiff(stdout);
     await writeFile(join(dir, "raw.diff"), stdout);
     await writeFile(join(dir, "view", "diff.patch"), parsed.annotated);
-    return { files: parsed.lines.size, additions: parsed.additions, deletions: parsed.deletions };
+    let compared = false;
+    if (since) {
+      // After a force push, GitHub may no longer have it.
+      compared = await git("fetch", "-q", "--depth=1", "--no-tags", `${webUrl}/${pull.repo}.git`, since).then(() => true, (e) => { signal.throwIfAborted(); console.warn("Could not fetch the last reviewed commit:", e.message); return false; });
+      const changed = compared ? (await git("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", since, pull.headSha)).stdout : stdout;
+      await writeFile(join(dir, "view", "since.patch"), parseDiff(changed).annotated);
+    }
+    return { files: parsed.lines.size, additions: parsed.additions, deletions: parsed.deletions, compared };
   }
 }

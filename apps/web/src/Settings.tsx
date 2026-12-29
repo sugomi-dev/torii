@@ -171,6 +171,18 @@ function Language({ state, act }: { state: AppState; act: Act }) {
   );
 }
 
+function Autopilot({ state, act }: { state: AppState; act: Act }) {
+  const { t } = useTranslation();
+  const [busy, run] = useBusy(act);
+  return (
+    <section>
+      <h2>{t("auto.title")}</h2>
+      <label className="auto"><input type="checkbox" checked={state.autopilot} disabled={busy} onChange={(e) => { const on = e.target.checked; void run(() => client.setAutopilot.mutate({ on })); }} /><span>{t("auto.default")}<span className="soft small">{t("auto.about")}</span></span></label>
+      <p className="soft">{t("auto.risk")}</p>
+    </section>
+  );
+}
+
 export function Settings({ state, act }: { state: AppState; act: Act }) {
   const { t } = useTranslation();
   return (
@@ -184,6 +196,7 @@ export function Settings({ state, act }: { state: AppState; act: Act }) {
         </div>
         <div>
           <Reviewers state={state} act={act} />
+          <Autopilot state={state} act={act} />
           <Language state={state} act={act} />
         </div>
       </div>

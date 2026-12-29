@@ -63,6 +63,7 @@ export function nextId(findings: Finding[]): string {
   return `f${Math.max(0, ...findings.map((f) => Number(f.id.slice(1)))) + 1}`;
 }
 
+type FindingChange = Exclude<Change, { action: "thread" }>;
 const bySeverity = (findings: Finding[]) => [...findings].sort((a, b) => rank(a.severity) - rank(b.severity));
 const sameText = (a: Finding, b: Finding) => (["path", "line", "severity", "title", "body"] as const).every((k) => a[k] === b[k]);
 
@@ -70,8 +71,8 @@ const sameText = (a: Finding, b: Finding) => (["path", "line", "severity", "titl
  * Applies what the AI asked for, in order. A change to a finding that doesn't exist, or that changes nothing, is left out.
  * `used` are findings that are gone but can come back, so their ids are not given to new ones.
  */
-export function applyChanges(findings: Finding[], raw: unknown, source: string, diff: ParsedDiff, used: Finding[]): { findings: Finding[]; changes: Change[] } {
-  const changes: Change[] = [];
+export function applyChanges(findings: Finding[], raw: unknown, source: string, diff: ParsedDiff, used: Finding[]): { findings: Finding[]; changes: FindingChange[] } {
+  const changes: FindingChange[] = [];
   let list = findings;
   for (const { action, findingId, finding } of Array.isArray(raw) ? raw : []) {
     const before = action === "add" ? null : list.find((f) => f.id === findingId);
@@ -88,7 +89,9 @@ export function applyChanges(findings: Finding[], raw: unknown, source: string, 
 /** Puts back what was there before the changes, the last one first. */
 export function undoChanges(findings: Finding[], changes: Change[]): Finding[] {
   let list = findings;
-  for (const { before, after, findingId } of [...changes].reverse()) {
+  for (const change of [...changes].reverse()) {
+    if (change.action === "thread") continue;
+    const { before, after, findingId } = change;
     const now = list.find((f) => f.id === findingId);
     // Undoing would silently drop whatever came after.
     if (after && (!now || !sameText(now, after))) throw new Refused("This finding changed again after that. Undo the later change first.");

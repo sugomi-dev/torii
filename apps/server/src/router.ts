@@ -8,7 +8,7 @@ import type { Accounts } from "./accounts.ts";
 import type { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
 import { type Executor, type ExecutorEvent, Refused } from "./executor.ts";
-import { DEFAULT_FLOW, flowWith } from "./flow.ts";
+import { REVIEWERS } from "./flow.ts";
 import { GitHubError } from "./github.ts";
 import type { Poller } from "./poller.ts";
 import type { EngineStatus, Runners } from "./runner-client.ts";
@@ -65,6 +65,11 @@ export function createRouter({ config, store, executor, poller, runners, account
     }
   };
 
+  const decision = runId.extend({
+    event: z.enum(["COMMENT", "REQUEST_CHANGES", "APPROVE"]), body: z.string().max(60_000), selected: z.array(z.string()),
+    threads: z.array(z.object({ id: z.string(), reply: z.string().max(60_000), close: z.boolean() })).default([]),
+  });
+
   return t.router({
     /** The only thing anyone can ask: what to show before the sign-in. */
     setup: t.procedure.query(async () => ((await accounts.app()) ? null : {
@@ -82,11 +87,13 @@ export function createRouter({ config, store, executor, poller, runners, account
         claudeKeyHint: await claudeKey.hint(),
         engines: await engineStatus(),
         language: await executor.language(),
-        reviewers: flowWith(await store.reviewers()).nodes.flatMap((n) => (n.type === "review" ? [{ id: n.id, label: n.label, engine: n.engine! }] : [])),
+        reviewers: await store.reviewers().then((chosen) => REVIEWERS.map((n) => ({ id: n.id, label: n.label, engine: chosen[n.id] ?? n.engine! }))),
         pulls: await store.pulls(),
-        runs: runs.map(({ flow, pull: { body: _, ...pull }, ...run }) => {
-          const { statuses, severities } = overview.get(run.id)!;
-          return { ...run, pull, severities, steps: flow.nodes.map((n) => ({ label: n.label, status: statuses[n.id]! })) };
+        follows: (await store.follows()).map(({ runId, state }) => ({ runId, open: state.count, auto: !!state.auto })),
+        autopilot: (await store.setting("autopilot")) === "on",
+        runs: runs.map(({ flow, follow: _follow, pull: { body: _, ...pull }, ...run }) => {
+          const { statuses, severities, threads } = overview.get(run.id)!;
+          return { ...run, pull, severities, threads, steps: flow.nodes.map((n) => ({ label: n.label, status: statuses[n.id]! })) };
         }),
         poll: { lastAt: poller.lastAt, error: poller.error },
       };
@@ -109,8 +116,12 @@ export function createRouter({ config, store, executor, poller, runners, account
       await store.setSetting("language", input.language);
       executor.emit("event", { type: "change", runId: null });
     }),
+    setAutopilot: authed.input(z.object({ on: z.boolean() })).mutation(async ({ input }) => {
+      await store.setSetting("autopilot", input.on ? "on" : "off");
+      executor.emit("event", { type: "change", runId: null });
+    }),
     setReviewer: authed.input(z.object({ node: z.string(), engine })).mutation(async ({ input }) => {
-      if (!DEFAULT_FLOW.nodes.some((n) => n.id === input.node && n.type === "review")) throw new Refused("No such step.");
+      if (!REVIEWERS.some((n) => n.id === input.node)) throw new Refused("No such step.");
       await store.setReviewer(input.node, input.engine);
       executor.emit("event", { type: "change", runId: null });
     }),
@@ -127,8 +138,9 @@ export function createRouter({ config, store, executor, poller, runners, account
       get: authed.input(runId).query(async ({ input }) => {
         const run = await store.run(input.id);
         if (!run) throw new TRPCError({ code: "NOT_FOUND", message: "No such review." });
-        const [nodes, messages, own] = await Promise.all([store.nodes(run.id), store.messages(run.id), executor.isOwn(run)]);
-        return { run, nodes, messages, own };
+        const { repo, number } = run.pull;
+        const [nodes, messages, own, rounds, follow] = await Promise.all([store.nodes(run.id), store.messages(run.id), executor.isOwn(run), store.rounds(repo, number), store.follow(repo, number)]);
+        return { run, nodes, messages, own, rounds, openThreads: follow?.runId === run.id ? follow.state.count : 0, auto: follow ? !!follow.state.auto : null };
       }),
       logs: authed.input(runId.extend({ node: z.string() })).query(({ input }) => store.logs(input.id, input.node)),
       start: authed.input(z.object({ repo: z.string(), number: z.int() })).mutation(async ({ input: { repo, number } }) => {
@@ -137,12 +149,34 @@ export function createRouter({ config, store, executor, poller, runners, account
         if (!known || !github) throw new Refused("Unknown pull request.");
         return { id: await executor.start(await github.pull(repo, number)) };
       }),
+      /** Asked by the browser while a round waits, because asking GitHub takes a moment. */
+      stale: authed.input(runId).query(async ({ input }) => {
+        const run = await store.run(input.id);
+        return run?.status === "waiting" && (await executor.stale(run));
+      }),
+      refresh: authed.input(runId).mutation(async ({ input }) => ({ id: await executor.refresh(input.id) })),
+      setAuto: authed.input(runId.extend({ on: z.boolean() })).mutation(async ({ input }) => {
+        const run = await store.run(input.id);
+        if (run) await store.patchFollow(run.pull.repo, run.pull.number, { auto: input.on, autoRounds: 0 });
+        executor.emit("event", { type: "change", runId: input.id });
+      }),
+      stopFollowing: authed.input(runId).mutation(async ({ input }) => {
+        const run = await store.run(input.id);
+        if (run) await store.removeFollow(run.pull.repo, run.pull.number);
+        executor.emit("event", { type: "change", runId: input.id });
+      }),
       cancel: authed.input(runId).mutation(({ input }) => executor.cancel(input.id)),
       rerun: authed.input(runId.extend({ node: z.string(), engine })).mutation(({ input }) => executor.rerun(input.id, input.node, input.engine)),
       discard: authed.input(runId).mutation(({ input }) => executor.discard(input.id)),
-      approve: authed.input(runId.extend({
-        event: z.enum(["COMMENT", "REQUEST_CHANGES", "APPROVE"]), body: z.string().max(60_000), selected: z.array(z.string()),
-      })).mutation(({ input: { id, ...decision } }) => executor.approve(id, decision)),
+      writeMessage: authed.input(decision).mutation(async ({ input: { id, ...rest } }) => ({ message: await executor.writeMessage(id, rest) })),
+      approve: authed.input(decision.extend({
+        auto: z.boolean().default(false), anyway: z.boolean().default(false),
+      })).mutation(async ({ input: { id, auto, anyway, ...decision } }) => {
+        const run = await store.run(id);
+        if (!anyway && run?.status === "waiting" && (await executor.stale(run))) return { stale: true };
+        await executor.approve(id, decision, { on: auto, decided: false });
+        return { stale: false };
+      }),
     }),
 
     chat: t.router({

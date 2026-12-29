@@ -22,7 +22,7 @@ function Severities({ severities }: { severities: string[] }) {
   return parts.length ? <span className="counts">{parts}</span> : <span className="soft">{t("home.noFindings")}</span>;
 }
 
-function Card({ run, now }: { run: Run; now: number }) {
+function Card({ run, now, open = 0, auto }: { run: Run; now: number; open?: number; auto?: boolean }) {
   const { t } = useTranslation();
   const working = run.steps.filter((s) => s.status === "running").map((s) => s.label);
   const failed = run.steps.filter((s) => s.status === "failed").map((s) => s.label);
@@ -33,7 +33,7 @@ function Card({ run, now }: { run: Run; now: number }) {
       <span className="soft small">{t("common.by", { author: run.pull.author })} · {ago(run.finishedAt ?? run.createdAt, now)}</span>
       <span className="steps" aria-hidden="true">{run.steps.map((s) => <i key={s.label} className={s.status} title={`${tr(s.label)}: ${t(`status.${s.status}`)}`} />)}</span>
       <span className="small">
-        {run.status === "running" ? (working.length ? t("home.workingOn", { steps: steps(working) }) : t("home.starting")) : run.status === "waiting" ? <Severities severities={run.severities} /> : t(`status.${run.status}`)}
+        {run.status === "running" ? (working.length ? t("home.workingOn", { steps: steps(working) }) : t("home.starting")) : run.status === "waiting" ? <>{run.threads > 0 && <span className="row">{t("run.threads", { count: run.threads })}</span>}{(run.severities.length > 0 || !run.threads) && <Severities severities={run.severities} />}</> : open ? `${t("follow.open", { count: open })}${auto ? ` · ${t("auto.tag")}` : ""}` : t(`status.${run.status}`)}
       </span>
       {failed.length > 0 && <span className="small error">{t("home.failed", { count: failed.length, steps: steps(failed) })}</span>}
     </a>
@@ -61,7 +61,11 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
   }, []);
   const running = state.runs.filter((r) => r.status === "running");
   const waiting = state.runs.filter((r) => r.status === "waiting");
-  const finished = state.runs.filter((r) => r.status !== "running" && r.status !== "waiting");
+  const same = (a: Run) => (b: Run) => a.pull.repo === b.pull.repo && a.pull.number === b.pull.number;
+  // One card for each pull request: its earlier rounds are reached from the last one.
+  const ended = state.runs.filter((r) => r.status !== "running" && r.status !== "waiting" && ![...running, ...waiting].some(same(r)));
+  const following = state.follows.flatMap(({ runId, open, auto }) => ended.filter((r) => r.id === runId).map((run) => ({ run, open, auto })));
+  const finished = ended.filter((r) => !following.some((f) => same(r)(f.run)) && ended.find(same(r)) === r);
   const requested = state.pulls.filter((p) => ![...running, ...waiting].some((r) => r.pull.repo === p.repo && r.pull.number === p.number));
   const once = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await act(work); setBusy(null); };
   return (
@@ -90,6 +94,7 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
         </Column>
         <Column title={t("home.running")} name="running" total={running.length} empty={t("home.runningEmpty")}>{running.map((r) => <Card key={r.id} run={r} now={now} />)}</Column>
         <Column title={t("home.waiting")} name="waiting" total={waiting.length} empty={t("home.waitingEmpty")}>{waiting.map((r) => <Card key={r.id} run={r} now={now} />)}</Column>
+        <Column title={t("home.following")} name="following" total={following.length} empty={t("home.followingEmpty")}>{following.map(({ run, open, auto }) => <Card key={run.id} run={run} now={now} open={open} auto={auto} />)}</Column>
         <Column title={t("home.finished")} name="finished" total={finished.length} empty={t("home.finishedEmpty")}>
           {(all ? finished : finished.slice(0, FINISHED_SHOWN)).map((r) => <Card key={r.id} run={r} now={now} />)}
           {!all && finished.length > FINISHED_SHOWN && <button className="quiet" onClick={() => setAll(true)}>{t("home.showMore", { n: finished.length - FINISHED_SHOWN })}</button>}

@@ -4,9 +4,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ENGINES, ENGINE_NAME, type Engine } from "@torii/shared";
+import { ENGINES, ENGINE_NAME, type Engine, type Thread } from "@torii/shared";
 import { type AppState, type RunDetail, type Setup, client, isSignedOut, queryClient, useAppState, useSetup, useLogs, useRun, useServerEvents } from "./api.ts";
 import { type Act, Decision, EngineSelect, FindingView, canRunAgain } from "./Decision.tsx";
+import { ThreadView } from "./Threads.tsx";
 import { Settings } from "./Settings.tsx";
 import { Home } from "./Home.tsx";
 import { locale, tr } from "./i18n.ts";
@@ -62,7 +63,7 @@ function NodePanel({ detail, nodeId, engines, act }: { detail: RunDetail; nodeId
           </>
         )}
       </div>
-      {again && (engine ? <p className="soft small">{t("step.replaces", { step: tr(node.label) })}</p>
+      {again && (engine ? <p className="soft small">{node.type === "recheck" ? t("step.rechecks") : t("step.replaces", { step: tr(node.label) })}</p>
         : <p className="warning small">{t("step.noAI")} <a href="#settings">{t("common.openSettings")}</a></p>)}
       <p className="soft">
         {t(`status.${state.status}`)}
@@ -74,8 +75,14 @@ function NodePanel({ detail, nodeId, engines, act }: { detail: RunDetail; nodeId
       {node.type === "publish" && o?.url && <p><a href={o.url} target="_blank" rel="noreferrer">{t("common.openOnGitHub")}</a></p>}
       {node.type === "review" && o && (
         <div className="results">
-          <p>{o.summary}</p>
+          <p>{tr(o.summary)}</p>
           <div className="finding-grid">{o.findings.map((f: any, i: number) => <FindingView key={i} f={f} />)}</div>
+        </div>
+      )}
+      {node.type === "recheck" && o && (
+        <div className="results">
+          {!o.threads.length && <p>{t("thread.none")}</p>}
+          <div className="finding-grid">{o.threads.map((thread: Thread) => <ThreadView key={thread.id} t={thread} />)}</div>
         </div>
       )}
       <div className="aside">
@@ -109,18 +116,21 @@ function RunView({ id, state, act, start }: { id: string; state: AppState; act: 
         <div>
           <a className="soft" href={pull.url} target="_blank" rel="noreferrer">{pull.repo}#{pull.number}</a>
           <h1>{pull.title}</h1>
-          <p className="soft small">{t("common.by", { author: pull.author })} · {pull.headSha.slice(0, 7)} · {t(`status.${run.status}`)}</p>
+          <p className="soft small">{t("common.by", { author: pull.author })} · {pull.headSha.slice(0, 7)} · {detail.openThreads ? t("follow.waiting", { count: detail.openThreads }) : t(`status.${run.status}`)}</p>
+          {detail.rounds.length > 1 && <p className="row small">{t("follow.rounds")} {detail.rounds.map((r, i) => <a key={r.id} href={`#${r.id}`} aria-current={r.id === id ? "page" : undefined} title={t(`status.${r.status}`)}>{i + 1}</a>)}</p>}
         </div>
         <div className="row">
           {isOpen ? <button className="quiet" onClick={() => void act(() => client.run.cancel.mutate({ id }))}>{t("run.cancel")}</button>
-            : <button className="quiet" onClick={() => start(pull.repo, pull.number)}>{t("run.again")}</button>}
+            : <button className="quiet" title={detail.openThreads ? t("follow.checkHint") : undefined} onClick={() => start(pull.repo, pull.number)}>{detail.openThreads ? t("follow.check") : t("run.again")}</button>}
+          {detail.openThreads > 0 && <label title={t("auto.about")}><input type="checkbox" checked={!!detail.auto} onChange={(e) => { const on = e.target.checked; void act(() => client.run.setAuto.mutate({ id, on })); }} /> {t("auto.short")}</label>}
+          {detail.openThreads > 0 && <button className="quiet" onClick={() => void act(() => client.run.stopFollowing.mutate({ id }))}>{t("follow.stop")}</button>}
           <a className="button neutral" href="#" title={t("run.closeHint")}>{t("run.close")}</a>
         </div>
       </div>
       {error && <p className="error">{tr(error.message)}</p>}
       <div className="graph"><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
       {run.flow.nodes.find((n) => n.id === selected)?.type === "approval"
-        ? <Decision key={id} detail={detail} engines={state.engines} act={act} show={setPicked} />
+        ? <Decision key={id} autopilot={state.autopilot} detail={detail} engines={state.engines} act={act} show={setPicked} />
         : <NodePanel key={selected} detail={detail} nodeId={selected} engines={state.engines} act={act} />}
     </main>
   );
@@ -175,7 +185,7 @@ function App() {
         <a className="small" href="#">{t("home.all")}</a>
         <h2>{t("home.title")}</h2>
         <ul>
-          {state.runs.map((r) => (
+          {state.runs.filter((r, i, all) => r.id === id || all.findIndex((x) => x.pull.repo === r.pull.repo && x.pull.number === r.pull.number) === i).map((r) => (
             <li key={r.id}>
               <a className="run" href={`#${r.id}`} aria-current={r.id === id ? "page" : undefined}>
                 <span className="soft small">{r.pull.repo}#{r.pull.number}</span>

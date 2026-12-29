@@ -18,7 +18,7 @@ export interface Finding {
   inline: boolean;
 }
 
-export type NodeType = "checkout" | "review" | "merge" | "approval" | "publish";
+export type NodeType = "checkout" | "review" | "recheck" | "merge" | "approval" | "publish";
 
 export interface FlowNode {
   id: string;
@@ -63,6 +63,8 @@ export interface Run {
   id: string;
   pull: Pull;
   flow: Flow;
+  /** Null in the first review of a pull request. */
+  follow: FollowUp | null;
   status: RunStatus;
   createdAt: number;
   finishedAt: number | null;
@@ -70,15 +72,51 @@ export interface Run {
 
 export type ReviewEvent = "COMMENT" | "REQUEST_CHANGES" | "APPROVE";
 
-/** A change the AI made to the findings during the discussion. The user can undo it. */
-export interface Change {
+/** A change the AI made during the discussion. The user can undo it. */
+export type Change = { id: string; findingId: string; undone: boolean } & (
+  /** `before` is null when added, `after` when removed. */
+  | { action: "add" | "update" | "remove"; before: Finding | null; after: Finding | null }
+  | { action: "thread"; before: Thread; after: Thread }
+);
+
+/**
+ * fixed: the new code solves it. not_a_problem: it never was one. accepted: real, but the author takes the risk.
+ * open: not solved, or only in part.
+ */
+export type Verdict = "fixed" | "not_a_problem" | "accepted" | "open";
+
+/** Something the user already posted on the pull request, and what to do about it now. */
+export interface Thread {
   id: string;
-  action: "add" | "update" | "remove";
-  findingId: string;
-  /** The finding before and after. `before` is null when added, `after` when removed. */
-  before: Finding | null;
-  after: Finding | null;
-  undone: boolean;
+  /** GitHub's id. Null when it was posted in the review's text, where nobody can answer or close it. */
+  node: string | null;
+  url: string | null;
+  path: string;
+  line: number | null;
+  title: string;
+  body: string;
+  replies: { author: string; mine: boolean; text: string; at: number }[];
+  /** Somebody else already closed it on GitHub. */
+  resolved: boolean;
+  /** Null until it is checked. */
+  verdict: Verdict | null;
+  /** For the user. Not posted. */
+  reason: string;
+  /** Posted as an answer. "" posts nothing. */
+  reply: string;
+  close: boolean;
+}
+
+/** Why the autopilot left a round for the user. */
+export type AutopilotStop = "accepted" | "failed" | "limit";
+
+/** What a second look at a pull request starts from. */
+export interface FollowUp {
+  /** The commit of the last review. */
+  sha: string;
+  threads: Thread[];
+  /** What the author wrote outside the threads. */
+  comments: { author: string; text: string }[];
 }
 
 export interface ChatMessage {

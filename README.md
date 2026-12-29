@@ -13,6 +13,12 @@ review requested → checkout → bugs (Claude Code)  → merge → your decisio
 - **Nothing is posted without you.** Ask the AI to add, remove, translate or reword findings, or to change
   their severity. The list changes as you talk, and every change can be undone. Then publish that final list
   as a comment, a request for changes or an approval.
+- **Follows up.** When the author answers or pushes code, the AI checks every open finding against the new
+  code: fixed, not a problem, accepted or still open. It drafts the answers and you decide what to close.
+- **Autopilot, if you want.** Decide the first review, and Torii takes the next rounds: it answers, closes what
+  is solved and approves when nothing is left. A risk the author wants to take is still your call. It approves
+  in your name based on what an AI concluded about code and comments other people wrote, so think twice before
+  using it where an approval alone is enough to merge.
 - **Your accounts, your server.** One installation, one user.
 
 > Early version: the flow is fixed. A flow editor and flows per repository come next.

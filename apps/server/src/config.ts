@@ -34,6 +34,8 @@ export function loadConfig() {
     },
     runnerToken: required("RUNNER_TOKEN"),
     pollSeconds: Math.max(15, Number(process.env.POLL_SECONDS ?? 60)),
+    /** How long a followed pull request has to be quiet before another round. */
+    followQuietMs: Math.max(0, Number(process.env.FOLLOW_UP_MINUTES ?? 5)) * 60_000,
     includeTeams: process.env.INCLUDE_TEAM_REQUESTS === "true",
     maxReviews: Math.max(1, Number(process.env.MAX_CONCURRENT_REVIEWS ?? 2)),
     language: process.env.REVIEW_LANGUAGE || null,

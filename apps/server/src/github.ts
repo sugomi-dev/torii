@@ -1,5 +1,6 @@
 import type { Pull, ReviewEvent } from "@torii/shared";
 import type { InboxPull } from "./db.ts";
+import type { Conversation } from "./follow.ts";
 
 /** GitHub answered, and the answer was no. */
 export class GitHubError extends Error {
@@ -86,6 +87,48 @@ export class GitHub {
 
   async mergeBase(pull: Pull): Promise<string> {
     return (await this.#request(`/repos/${pull.repo}/compare/${pull.baseSha}...${pull.headSha}?per_page=1`)).merge_base_commit.sha;
+  }
+
+  async #graphql(query: string, variables: Record<string, unknown>): Promise<any> {
+    const { data, errors } = await this.#request("/graphql", { method: "POST", body: JSON.stringify({ query, variables }) });
+    if (errors?.length) throw new GitHubError(errors[0].type === "FORBIDDEN" ? 403 : errors[0].type === "NOT_FOUND" ? 404 : 422, errors.map((e: any) => e.message).join("; "));
+    return data;
+  }
+
+  /** The review threads and comments. Only GraphQL says which threads are resolved. */
+  async conversation(repo: string, number: number): Promise<Conversation> {
+    const [owner, name] = repo.split("/");
+    const comment = (c: any) => ({ author: c.author?.login ?? "ghost", text: c.body, at: Date.parse(c.createdAt) });
+    const threads: Conversation["threads"] = [];
+    for (let after: string | null = null; ;) {
+      const { viewer, repository } = await this.#graphql(`query($owner: String!, $name: String!, $number: Int!, $after: String) {
+        viewer { login }
+        repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+          state headRefOid author { login }
+          comments(last: 50) { nodes { author { login } body createdAt } }
+          reviewThreads(first: 50, after: $after) { pageInfo { hasNextPage endCursor } nodes {
+            id path line isResolved resolvedBy { login }
+            comments(first: 50) { nodes { author { login } body createdAt url } }
+          } }
+        } }
+      }`, { owner, name, number, after });
+      const pr = repository.pullRequest;
+      for (const t of pr.reviewThreads.nodes) {
+        threads.push({
+          node: t.id, url: t.comments.nodes[0]?.url ?? "", path: t.path, line: t.line, resolved: t.isResolved, resolvedBy: t.resolvedBy?.login ?? null,
+          comments: t.comments.nodes.map(comment),
+        });
+      }
+      if (pr.reviewThreads.pageInfo.hasNextPage) { after = pr.reviewThreads.pageInfo.endCursor; continue; }
+      return { open: pr.state === "OPEN", head: pr.headRefOid, author: pr.author?.login ?? "ghost", viewer: viewer.login, comments: pr.comments.nodes.map(comment), threads };
+    }
+  }
+
+  async replyTo(thread: string, body: string) {
+    await this.#graphql("mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { id } } }", { thread, body });
+  }
+  async resolve(thread: string) {
+    await this.#graphql("mutation($thread: ID!) { resolveReviewThread(input: { threadId: $thread }) { thread { id } } }", { thread });
   }
 
   async submitReview(pull: Pull, review: ReviewRequest): Promise<string> {

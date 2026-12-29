@@ -1,5 +1,6 @@
 import postgres from "postgres";
-import type { Engine, ChatMessage, Flow, LogLine, NodeState, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
+import type { FollowState } from "./follow.ts";
+import type { Engine, Finding, FollowUp, ChatMessage, Flow, LogLine, NodeState, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
 
 /** Applied in order, once each. Never edit one that was released: add another. */
 const MIGRATIONS = [`
@@ -32,14 +33,27 @@ CREATE TABLE messages (
 CREATE INDEX messages_by_run ON messages (run_id, id);
 `, `
 ALTER TABLE messages DROP COLUMN proposals, ADD COLUMN changes jsonb NOT NULL DEFAULT '[]';
+`, `
+ALTER TABLE runs ADD COLUMN follow jsonb;
+CREATE TABLE follows (
+  repo text NOT NULL, number integer NOT NULL, run_id uuid NOT NULL REFERENCES runs ON DELETE CASCADE, state jsonb NOT NULL,
+  PRIMARY KEY (repo, number)
+);
+INSERT INTO follows SELECT DISTINCT ON (r.repo, r.number) r.repo, r.number, r.id, jsonb_build_object(
+    'reviewedSha', r.pull->>'headSha', 'seenSha', r.pull->>'headSha', 'seenAt', floor(extract(epoch FROM r.created_at) * 1000),
+    'open', '[]'::jsonb, 'resolvedSeen', '[]'::jsonb, 'closed', '[]'::jsonb, 'loose', '[]'::jsonb, 'count', jsonb_array_length(a.output->'decision'->'selected'))
+  FROM runs r JOIN node_states a ON a.run_id = r.id AND a.node_id = 'approval'
+  WHERE r.status = 'done' AND a.output->'decision'->>'event' <> 'APPROVE' ORDER BY r.repo, r.number, r.created_at DESC;
 `];
 
 export type InboxPull = Pick<Pull, "repo" | "number" | "title" | "author" | "url">;
 
+export interface Follow { repo: string; number: number; runId: string; state: FollowState }
+
 type Row = Record<string, any>;
 const ms = (d: Date | null) => d?.getTime() ?? null;
 const toRun = (r: Row): Run => ({
-  id: r.id, pull: r.pull, flow: r.flow, status: r.status, createdAt: r.created_at.getTime(), finishedAt: ms(r.finished_at),
+  id: r.id, pull: r.pull, flow: r.flow, follow: r.follow, status: r.status, createdAt: r.created_at.getTime(), finishedAt: ms(r.finished_at),
 });
 const toNode = (r: Row): NodeState => ({
   nodeId: r.node_id, status: r.status, startedAt: ms(r.started_at), finishedAt: ms(r.finished_at), output: r.output, error: r.error,
@@ -94,10 +108,10 @@ export class Store {
   async removePull(repo: string, number: number) { await this.#sql`DELETE FROM pulls WHERE repo = ${repo} AND number = ${number}`; }
 
   /** False when the pull request already has an open run. */
-  async createRun(id: string, pull: Pull, flow: Flow): Promise<boolean> {
+  async createRun(id: string, pull: Pull, flow: Flow, follow: FollowUp | null = null): Promise<boolean> {
     return this.#sql.begin(async (sql) => {
-      const made = await sql`INSERT INTO runs (id, repo, number, pull, flow, status)
-        VALUES (${id}, ${pull.repo}, ${pull.number}, ${sql.json(cleanAll(pull))}, ${sql.json(cleanAll(flow))}, 'running')
+      const made = await sql`INSERT INTO runs (id, repo, number, pull, flow, follow, status)
+        VALUES (${id}, ${pull.repo}, ${pull.number}, ${sql.json(cleanAll(pull))}, ${sql.json(cleanAll(flow))}, ${follow && sql.json(cleanAll(follow))}, 'running')
         ON CONFLICT (repo, number) WHERE status IN ('running', 'waiting') DO NOTHING RETURNING id`;
       if (!made.length) return false;
       await sql`INSERT INTO node_states ${sql(flow.nodes.map((n) => ({ run_id: id, node_id: n.id, status: "pending" })))}`;
@@ -115,6 +129,31 @@ export class Store {
     await this.#sql`UPDATE runs SET status = ${status}, finished_at = ${ended ? new Date() : null} WHERE id = ${id}`;
   }
 
+  /** The pull requests whose author has something to answer. */
+  async follows(): Promise<Follow[]> { return (await this.#sql`SELECT * FROM follows ORDER BY repo, number`).map((r) => ({ repo: r.repo, number: r.number, runId: r.run_id, state: r.state })); }
+  async follow(repo: string, number: number): Promise<Follow | null> { return (await this.follows()).find((f) => f.repo === repo && f.number === number) ?? null; }
+  async saveFollow(f: Follow) {
+    const state = this.#sql.json(cleanAll(f.state));
+    await this.#sql`INSERT INTO follows VALUES (${f.repo}, ${f.number}, ${f.runId}, ${state}) ON CONFLICT (repo, number) DO UPDATE SET run_id = excluded.run_id, state = excluded.state`;
+  }
+  /** Changes only these fields, because a round may be starting at the same time. */
+  async patchFollow(repo: string, number: number, patch: Partial<FollowState>) {
+    await this.#sql`UPDATE follows SET state = state || ${this.#sql.json(patch as postgres.JSONValue)} WHERE repo = ${repo} AND number = ${number}`;
+  }
+  async removeFollow(repo: string, number: number) { await this.#sql`DELETE FROM follows WHERE repo = ${repo} AND number = ${number}`; }
+
+  /** Every review of the same pull request, oldest first. */
+  async rounds(repo: string, number: number): Promise<Pick<Run, "id" | "status">[]> {
+    return [...(await this.#sql<Pick<Run, "id" | "status">[]>`SELECT id, status FROM runs WHERE repo = ${repo} AND number = ${number} ORDER BY created_at`)];
+  }
+  /** What the finished reviews of a pull request found, taken out by the user or not. */
+  async known(repo: string, number: number): Promise<Pick<Finding, "path" | "line" | "title">[]> {
+    const rows = await this.#sql`SELECT DISTINCT f->>'path' AS path, (f->>'line')::integer AS line, f->>'title' AS title
+      FROM runs r JOIN node_states n ON n.run_id = r.id AND n.node_id IN ('merge', 'approval'), jsonb_array_elements(n.output->'findings') f
+      WHERE r.repo = ${repo} AND r.number = ${number} AND r.status = 'done' LIMIT 200`;
+    return rows.map((r) => ({ path: r.path, line: r.line, title: r.title }));
+  }
+
   async setFlow(id: string, flow: Flow) { await this.#sql`UPDATE runs SET flow = ${this.#sql.json(cleanAll(flow))} WHERE id = ${id}`; }
 
   /** Who the user chose for each reviewing step, by node id. Steps without a choice keep the flow's own. */
@@ -127,11 +166,12 @@ export class Store {
 
   async nodes(runId: string): Promise<NodeState[]> { return (await this.#sql`SELECT * FROM node_states WHERE run_id = ${runId}`).map(toNode); }
   /** What a list of runs shows of each: the status of every step, and how serious the findings are. */
-  async overview(runIds: string[]): Promise<Map<string, { statuses: Record<string, NodeStatus>; severities: Severity[] }>> {
+  async overview(runIds: string[]): Promise<Map<string, { statuses: Record<string, NodeStatus>; severities: Severity[]; threads: number }>> {
     const rows = await this.#sql`SELECT run_id, jsonb_object_agg(node_id, status) AS statuses,
-      max(jsonb_path_query_array(output, '$.findings[*].severity')::text) FILTER (WHERE output ? 'findings' AND node_id = 'approval') AS severities
+      max(jsonb_path_query_array(output, '$.findings[*].severity')::text) FILTER (WHERE output ? 'findings' AND node_id = 'approval') AS severities,
+      max(jsonb_array_length(output->'threads')) FILTER (WHERE node_id = 'approval') AS threads
       FROM node_states WHERE run_id = ANY(${runIds}::uuid[]) GROUP BY run_id`;
-    return new Map(rows.map((r) => [r.run_id, { statuses: r.statuses, severities: JSON.parse(r.severities ?? "[]") }]));
+    return new Map(rows.map((r) => [r.run_id, { statuses: r.statuses, severities: JSON.parse(r.severities ?? "[]"), threads: r.threads ?? 0 }]));
   }
   async setNode(runId: string, nodeId: string, status: NodeStatus, patch: { output?: unknown; error?: string } = {}) {
     const sql = this.#sql;

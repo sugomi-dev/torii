@@ -29,6 +29,8 @@ function result(t: TFunction, node: FlowNode, state: NodeState): string | null {
   if (!o || state.status === "pending" || state.status === "skipped") return null;
   if (node.type === "checkout") return `${t("run.files", { count: o.files })}  +${o.additions} -${o.deletions}`;
   if (node.type === "publish") return t("run.onGitHub");
+  if (node.type === "recheck") return t("run.threads", { count: o.threads.length });
+  if (o.threads?.length && !o.findings?.length) return t("run.threads", { count: o.threads.length });
   return t("run.findings", { count: o.findings?.length ?? 0 });
 }
 

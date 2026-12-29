@@ -2,6 +2,8 @@
   "Checkout": "Baixar código",
   "Bugs": "Bugs",
   "Security": "Segurança",
+  "Open findings": "Pontos em aberto",
+  "New problems": "Problemas novos",
   "Merge findings": "Juntar pontos",
   "Your decision": "Sua decisão",
   "Publish": "Publicar",
@@ -53,5 +55,12 @@
   "Running again with {{engine}}": "Rodando de novo com {{engine}}",
   "{{from}} is not connected, so {{to}} does this step.": "{{from}} não está conectado, então {{to}} faz esta etapa.",
   "Could not load the language file {{file}}.": "Não foi possível carregar o arquivo de idioma {{file}}.",
+  "The code did not change since the last review.": "O código não mudou desde a última review.",
+  "The last reviewed commit is gone, so the whole pull request counts as changed.": "O último commit revisado não existe mais, então a PR inteira conta como mudança.",
+  "The reviewer's answer has no list of conclusions.": "A resposta do revisor não tem uma lista de conclusões.",
+  "No AI is connected.": "Nenhuma IA está conectada.",
+  "The AI did not write a message. Try again.": "A IA não escreveu uma mensagem. Tente de novo.",
+  "Something new happened meanwhile. Another round will check it.": "Aconteceu algo novo enquanto isso. Outra rodada vai conferir.",
+  "Nothing to answer in this round.": "Nada a responder nesta rodada.",
   "Published: {{url}}": "Publicada: {{url}}"
 }

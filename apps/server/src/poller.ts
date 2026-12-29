@@ -1,7 +1,8 @@
 import type { Store } from "./db.ts";
+import { news, openThreads } from "./follow.ts";
 import type { Accounts } from "./accounts.ts";
 import { type Executor, Refused } from "./executor.ts";
-import { GitHubError, type Installation } from "./github.ts";
+import { type GitHub, GitHubError, type Installation } from "./github.ts";
 
 /** GitHub's search can take a while to show a change. */
 const SEARCH_DELAY_MS = 10 * 60_000;
@@ -22,10 +23,13 @@ export class Poller {
   #executor: Executor;
   #accounts: Accounts;
   #teams: boolean;
+  #quietMs: number;
   #busy: Promise<void> | null = null;
+  /** The last thing seen on each followed pull request, and when. People push and answer in bursts. */
+  #news = new Map<string, { what: string; at: number }>();
 
-  constructor(store: Store, executor: Executor, accounts: Accounts, teams: boolean) {
-    this.#store = store; this.#executor = executor; this.#accounts = accounts; this.#teams = teams;
+  constructor(store: Store, executor: Executor, accounts: Accounts, teams: boolean, quietMs: number) {
+    this.#store = store; this.#executor = executor; this.#accounts = accounts; this.#teams = teams; this.#quietMs = quietMs;
   }
 
   poll(): Promise<void> {
@@ -57,11 +61,37 @@ export class Poller {
         for (const p of await this.#store.pulls()) if (!current.has(`${p.repo}#${p.number}`)) await this.#store.removePull(p.repo, p.number);
         await this.#store.setSetting("last_poll", String(startedAt));
       }
+      failed = (await this.#followAll(account.github)) ?? failed;
       this.error = failed;
     } catch (e) {
       this.error = e instanceof GitHubError && e.status === 401 ? "GitHub no longer accepts this sign-in. Sign out and in again." : (e as Error).message;
     }
     this.lastAt = Date.now();
     this.#executor.emit("event", { type: "change", runId: null });
+  }
+
+  /** Starts another round where the author answered or changed something, once they stop for a while. */
+  async #followAll(github: GitHub): Promise<string | null> {
+    let failed: string | null = null;
+    const busy = new Set((await this.#store.openRuns()).map((r) => `${r.pull.repo}#${r.pull.number}`));
+    for (const f of await this.#store.follows()) {
+      const key = `${f.repo}#${f.number}`;
+      // Its findings are being decided right now. What happened meanwhile starts a round after that.
+      if (busy.has(key)) continue;
+      try {
+        const talk = await github.conversation(f.repo, f.number);
+        const threads = talk.open ? openThreads(talk, f.state) : [];
+        if (!threads.length) { await this.#store.removeFollow(f.repo, f.number); this.#news.delete(key); continue; }
+        const what = news(talk, f.state, threads);
+        const open = threads.flatMap((t) => t.node ?? []);
+        if (threads.length !== f.state.count || String(open) !== String(f.state.open)) await this.#store.patchFollow(f.repo, f.number, { open, count: threads.length });
+        if (!what) { this.#news.delete(key); continue; }
+        if (this.#news.get(key)?.what !== what) this.#news.set(key, { what, at: Date.now() });
+        if (Date.now() - this.#news.get(key)!.at < this.#quietMs) continue;
+        await this.#executor.start(await github.pull(f.repo, f.number));
+        this.#news.delete(key);
+      } catch (e) { if (!(e instanceof Refused)) failed = `${key}: ${(e as Error).message}`; }
+    }
+    return failed;
   }
 }
