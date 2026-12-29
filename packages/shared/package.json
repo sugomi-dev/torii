@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/types.ts",
+    "./flow": "./src/flow.ts",
     "./same-secret": "./src/same-secret.ts"
   },
   "scripts": {

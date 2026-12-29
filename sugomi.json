@@ -61,7 +61,7 @@
   "layers": {
     "order": [
       ["apps/web/src/main.tsx", "apps/runner/src/main.ts"],
-      ["apps/web/src/Home.tsx", "apps/web/src/Settings.tsx"],
+      ["apps/web/src/Home.tsx", "apps/web/src/Settings.tsx", "apps/web/src/Flow.tsx"],
       "apps/web/src/Decision.tsx",
       ["apps/web/src", "apps/web/src/Threads.tsx", "apps/web/src/Graph.tsx"],
       ["apps/web/src/api.ts", "apps/web/src/i18n.ts", "apps/web/src/drafts.ts"],

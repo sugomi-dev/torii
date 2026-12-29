@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { LANGUAGES, type Language as Name } from "@torii/shared";
 import { type AppState, client } from "./api.ts";
-import { type Act, EngineSelect } from "./Decision.tsx";
+import type { Act } from "./Decision.tsx";
 import { type Locale, LOCALE_NAMES, locale, setLocale, tr } from "./i18n.ts";
 
 const CLAUDE_LOGIN = `docker compose ${import.meta.env.DEV ? "-f infra/docker-compose.dev.yml " : ""}exec claude claude auth login`;
@@ -124,21 +124,13 @@ function Claude({ state, act }: { state: AppState; act: Act }) {
   );
 }
 
-function Reviewers({ state, act }: { state: AppState; act: Act }) {
+function Reviewers() {
   const { t } = useTranslation();
-  const [busy, run] = useBusy(act);
   return (
     <section>
       <h2>{t("settings.reviewers.title")}</h2>
       <p className="soft">{t("settings.reviewers.about")}</p>
-      <ul className="accounts">
-        {state.reviewers.map((r) => (
-          <li key={r.id}>
-            <strong>{tr(r.label)}</strong>
-            <EngineSelect label={t("settings.reviewers.label", { step: tr(r.label) })} engines={state.engines} value={r.engine} disabled={busy} onChange={(engine) => void run(() => client.setReviewer.mutate({ node: r.id, engine }))} />
-          </li>
-        ))}
-      </ul>
+      <div className="row"><a className="button quiet" href="#flow">{t("settings.reviewers.edit")}</a></div>
     </section>
   );
 }
@@ -194,7 +186,7 @@ export function Settings({ state, act }: { state: AppState; act: Act }) {
           <Codex state={state} act={act} />
         </div>
         <div>
-          <Reviewers state={state} act={act} />
+          <Reviewers />
           <Autopilot state={state} act={act} />
           <Language state={state} act={act} />
         </div>

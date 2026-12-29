@@ -132,7 +132,7 @@ legend { padding: 0; margin-bottom: 4px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .section-head h2 { font-size: 16px; }
 .accounts li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 8px; }
-input[type="url"], input[type="password"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
+input[type="url"], input[type="password"], input[type="text"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
 .notice { position: sticky; top: 0; z-index: 10; margin: 0; padding: 12px 24px; background: var(--ink); }
 button.link { padding: 0; margin-right: 10px; border: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; }
 .neutral { background: var(--raised); border-color: var(--line); color: var(--paper); }
@@ -178,4 +178,18 @@ a.card:hover { border-color: var(--muted); }
 @media (min-width: 901px) {
   .side { position: sticky; top: 16px; max-height: calc(100dvh - 90px); overflow-y: auto; }
   .messages { max-height: 40vh; }
+}
+
+.flow, .flow-map, .step-form, .field { display: grid; gap: 12px; align-content: start; }
+.field { gap: 4px; justify-items: start; }
+.field label { font-weight: 600; }
+.field input, .field textarea { width: 100%; max-width: 75ch; }
+.field textarea { field-sizing: content; min-height: 120px; }
+.step.fixed { color: var(--muted); }
+.step.add { place-content: center; border-style: dashed; background: none; color: var(--lime); }
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.presets button { display: grid; gap: 4px; width: 100%; height: 100%; align-content: start; padding: 12px 14px; text-align: left; white-space: normal; font-weight: 400; }
+@media (min-width: 1300px) {
+  .flow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px 40px; align-items: start; }
+  .flow > p { grid-column: 1 / -1; }
 }

@@ -10,8 +10,9 @@ import { type Act, Decision, EngineSelect, FindingView, canRunAgain } from "./De
 import { ThreadView } from "./Threads.tsx";
 import { Settings } from "./Settings.tsx";
 import { Home } from "./Home.tsx";
+import { FlowPage } from "./Flow.tsx";
 import { locale, tr } from "./i18n.ts";
-import { Graph, duration } from "./Graph.tsx";
+import { Graph, duration, graphHeight } from "./Graph.tsx";
 
 const Logo = () => (
   <span className="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5q14 4 28 0v5H2zM5 14h22v4H5zM8 10h4v19H8zM20 10h4v19h-4z" /></svg>torii</span>
@@ -124,7 +125,7 @@ function NodePanel({ detail, nodeId, engines, act }: { detail: RunDetail; nodeId
         </div>
       )}
       <div className="aside">
-        {node.prompt && <details><summary>{t("step.instructions")}</summary><p>{node.prompt}</p></details>}
+        {node.prompt && <details><summary>{t("step.instructions")}</summary><p>{tr(node.prompt)}</p></details>}
         {lines.length > 0 && (
         <details open={state.status !== "done" || matchMedia("(min-width: 1300px)").matches} key={`${nodeId}-${state.status === "done"}`}>
           <summary>{t("step.log")}</summary>
@@ -166,7 +167,7 @@ function RunView({ id, state, act, start }: { id: string; state: AppState; act: 
         </div>
       </div>
       {error && <p className="error">{tr(error.message)}</p>}
-      <div className="graph"><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
+      <div className="graph" style={{ height: graphHeight(run.flow.nodes.filter((n) => n.engine).length) }}><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
       {run.flow.nodes.find((n) => n.id === selected)?.type === "approval"
         ? <Decision key={id} autopilot={state.autopilot} detail={detail} engines={state.engines} act={act} show={setPicked} />
         : <NodePanel key={selected} detail={detail} nodeId={selected} engines={state.engines} act={act} />}
@@ -204,7 +205,8 @@ function App() {
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
   const limited = ENGINES.filter((e) => state.engines[e].limited);
   const settings = id === "settings";
-  const review = settings ? null : id;
+  const flow = id === "flow";
+  const review = settings || flow ? null : id;
   const todo = [
     state.installations?.length === 0 && t("common.noRepository"),
     ...limited.map((e) => t("common.outOfUsage", { name: ENGINE_NAME[e], detail: state.engines[e].limited })),
@@ -217,6 +219,7 @@ function App() {
         <div className="row">
           {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].limited ? "waiting" : state.engines[e].ready ? "done" : "failed"}`} />{state.engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
           <span className="small soft">{state.login}</span>
+          <a className="button quiet" href="#flow" aria-current={flow ? "page" : undefined}>{t("flow.title")}</a>
           <a className="button quiet" href="#settings" aria-current={settings ? "page" : undefined}>{t("settings.title")}</a>
         </div>
       </header>
@@ -239,6 +242,7 @@ function App() {
         {notice && <p className="error notice" role="alert">{tr(notice)}</p>}
         {!settings && todo && <p className="setup">{todo} <a href="#settings">{t("common.openSettings")}</a></p>}
         {settings ? <Settings state={state} act={act} />
+          : flow ? <FlowPage state={state} act={act} />
           : review ? <RunView key={review} id={review} state={state} act={act} start={start} />
           : <Home state={state} act={act} />}
       </div>

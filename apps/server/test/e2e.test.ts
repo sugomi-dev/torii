@@ -435,6 +435,34 @@ test("an AI without usage left hands its steps to the other, until the usage is 
   await api.run.discard.mutate({ id: d.run.id });
 });
 
+test("the user's own steps review, and a review in progress keeps the ones it started with", async () => {
+  const { steps } = (await api.state.query()).flows.review;
+  const own = { id: "new", type: "review" as const, label: " Slow  queries ", engine: "claude" as const, prompt: "Look for slow queries." };
+  const before = (await reach(await request(87), "waiting")).run;
+  await api.flow.save.mutate({ kind: "review", steps: [{ ...steps[0]!, label: "Logic" }, own] });
+
+  const { review, follow } = (await api.state.query()).flows;
+  assert.deepEqual(review.steps.map((s) => s.label), ["Logic", "Slow queries"]);
+  assert.deepEqual([review.steps[0]!.id, review.custom, follow.custom], ["bugs", true, false]);
+  const id = review.steps[1]!.id;
+  assert.match(id, /^step-/);
+
+  const d = await reach(await request(88), "waiting");
+  assert.deepEqual(d.run.flow.nodes.map((n: any) => n.id), ["checkout", "bugs", id, "merge", "approval", "publish"]);
+  assert.equal(d.run.flow.nodes.find((n: any) => n.id === id)!.prompt, "Look for slow queries.");
+  assert.ok(d.nodes.find((n: any) => n.nodeId === "approval")!.output.findings.some((f: any) => f.source.includes("Slow queries")));
+  await api.run.rerun.mutate({ id: d.run.id, node: id, engine: "claude" });
+  assert.equal((await reach(d.run.id, "waiting")).nodes.find((n: any) => n.nodeId === id)!.status, "done");
+  assert.deepEqual((await detail(before.id)).run.flow, before.flow);
+
+  // Saving again keeps the ids.
+  await api.flow.save.mutate({ kind: "review", steps: review.steps });
+  assert.deepEqual((await api.state.query()).flows.review.steps, review.steps);
+  await api.flow.reset.mutate({ kind: "review" });
+  assert.deepEqual((await api.state.query()).flows.review, { steps, custom: false });
+  for (const run of [before.id, d.run.id]) await api.run.discard.mutate({ id: run });
+});
+
 test("each step can change its AI, and signing out of ChatGPT leaves the work to Claude", async () => {
   assert.equal((await api.state.query()).engines.codex.ready, true);
   const engines = async (number: number) => {
@@ -443,9 +471,10 @@ test("each step can change its AI, and signing out of ChatGPT leaves the work to
     await api.run.discard.mutate({ id });
     return run.flow.nodes.flatMap((n: any) => (n.engine ? [n.engine] : []));
   };
-  await api.setReviewer.mutate({ node: "bugs", engine: "codex" });
-  assert.equal(await outcome(api.setReviewer.mutate({ node: "merge", engine: "codex" })), "CONFLICT");
-  assert.deepEqual((await api.state.query()).reviewers.map((r) => r.engine), ["codex", "codex", "claude", "codex"]);
+  // Saved by a version from before the steps could be edited.
+  await torii.store.setSetting("reviewers", JSON.stringify({ bugs: "codex" }));
+  const { flows } = await api.state.query();
+  assert.deepEqual([flows.review, flows.follow].flatMap((f) => f.steps.map((s) => s.engine)), ["codex", "codex", "claude", "codex"]);
   assert.deepEqual(await engines(80), ["codex", "codex"], "the user's choice");
 
   await api.codexLogin.logout.mutate();
@@ -471,8 +500,7 @@ test("reviews follow the pull request's language until the user picks one", asyn
 
 test("answers and new code start another round, until every finding is closed", async () => {
   writeFileSync(join(dir, "codex-account"), "");
-  await api.setReviewer.mutate({ node: "bugs", engine: "claude" });
-  await api.setReviewer.mutate({ node: "security", engine: "codex" });
+  await torii.store.removeSetting("reviewers");
   const id = await request(60);
   await reach(id, "waiting");
   await api.run.approve.mutate({ id, event: "REQUEST_CHANGES", body: "", selected: ["f1"] });

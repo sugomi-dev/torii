@@ -3,12 +3,13 @@ import { setTimeout } from "node:timers/promises";
 import { TRPCError, initTRPC } from "@trpc/server";
 import { z } from "zod";
 import { ENGINES, LANGUAGES, type Language, type Engine } from "@torii/shared";
+import { FLOW_KINDS, type FlowKind, STEP_LIMITS } from "@torii/shared/flow";
 import type { Store } from "./db.ts";
 import type { Accounts } from "./accounts.ts";
 import type { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
 import { type Executor, type ExecutorEvent, Refused } from "./executor.ts";
-import { REVIEWERS } from "./flow.ts";
+import { checkSteps } from "./flow.ts";
 import { GitHubError } from "./github.ts";
 import type { Poller } from "./poller.ts";
 import type { EngineStatus, Runners } from "./runner-client.ts";
@@ -35,6 +36,7 @@ const authed = t.procedure.use(async ({ ctx, next }) => {
 
 const runId = z.object({ id: z.uuid() });
 const engine = z.enum(ENGINES);
+const step = z.object({ id: z.string().max(60), type: z.enum(["review", "recheck"]), label: z.string().max(STEP_LIMITS.label), engine, prompt: z.string().max(STEP_LIMITS.prompt) });
 
 export function createRouter({ config, store, executor, poller, runners, accounts, claudeKey }: Services) {
   let engines: { at: number; value: Promise<Record<Engine, EngineStatus>> } | null = null;
@@ -47,6 +49,8 @@ export function createRouter({ config, store, executor, poller, runners, account
     // Not kept with the rest: it changes in the middle of a review.
     return Object.fromEntries(ENGINES.map((e) => [e, { ...value[e], limited: value[e].ready ? runners.limited(e) : null }])) as Record<Engine, EngineStatus & { limited: string | null }>;
   };
+
+  const flowState = async (kind: FlowKind) => ({ steps: await executor.steps(kind), custom: (await store.steps(kind)) !== null });
 
   /** Another account, so also another limit. */
   const accountChanged = (engine: Engine) => {
@@ -87,7 +91,7 @@ export function createRouter({ config, store, executor, poller, runners, account
         claudeKeyHint: await claudeKey.hint(),
         engines: await engineStatus(),
         language: await executor.language(),
-        reviewers: await store.reviewers().then((chosen) => REVIEWERS.map((n) => ({ id: n.id, label: n.label, engine: chosen[n.id] ?? n.engine! }))),
+        flows: { review: await flowState("review"), follow: await flowState("follow") },
         pulls: await store.pulls(),
         follows: (await store.follows()).map(({ runId, state }) => ({ runId, open: state.count, auto: !!state.auto })),
         autopilot: (await store.setting("autopilot")) === "on",
@@ -120,10 +124,15 @@ export function createRouter({ config, store, executor, poller, runners, account
       await store.setSetting("autopilot", input.on ? "on" : "off");
       executor.emit("event", { type: "change", runId: null });
     }),
-    setReviewer: authed.input(z.object({ node: z.string(), engine })).mutation(async ({ input }) => {
-      if (!REVIEWERS.some((n) => n.id === input.node)) throw new Refused("No such step.");
-      await store.setReviewer(input.node, input.engine);
-      executor.emit("event", { type: "change", runId: null });
+    flow: t.router({
+      save: authed.input(z.object({ kind: z.enum(FLOW_KINDS), steps: z.array(step).max(50) })).mutation(async ({ input: { kind, steps } }) => {
+        await store.setSteps(kind, checkSteps(kind, steps, await executor.steps(kind)));
+        executor.emit("event", { type: "change", runId: null });
+      }),
+      reset: authed.input(z.object({ kind: z.enum(FLOW_KINDS) })).mutation(async ({ input }) => {
+        await store.setSteps(input.kind, null);
+        executor.emit("event", { type: "change", runId: null });
+      }),
     }),
     claudeKey: t.router({
       save: authed.input(z.object({ key: z.string().trim().regex(/^[\x21-\x7e]{1,500}$/, "That is not an API key.") })).mutation(async ({ input }) => {

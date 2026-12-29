@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import type { FollowState } from "./follow.ts";
+import type { FlowKind, Step } from "@torii/shared/flow";
 import type { Engine, Finding, FollowUp, ChatMessage, Flow, LogLine, NodeState, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
 
 /** Applied in order, once each. Never edit one that was released: add another. */
@@ -155,13 +156,11 @@ export class Store {
 
   async setFlow(id: string, flow: Flow) { await this.#sql`UPDATE runs SET flow = ${this.#sql.json(cleanAll(flow))} WHERE id = ${id}`; }
 
-  /** Who the user chose for each reviewing step, by node id. Steps without a choice keep the flow's own. */
+  /** The reviewing steps the user saved, or null for the built-in ones. */
+  async steps(kind: FlowKind): Promise<Step[] | null> { return JSON.parse((await this.setting(`flow_${kind}`)) ?? "null"); }
+  async setSteps(kind: FlowKind, steps: Step[] | null) { await (steps ? this.setSetting(`flow_${kind}`, JSON.stringify(steps)) : this.removeSetting(`flow_${kind}`)); }
+  /** From before the steps could be edited: who did each built-in one, by id. Nothing writes it anymore. */
   async reviewers(): Promise<Record<string, Engine>> { return JSON.parse((await this.setting("reviewers")) ?? "{}"); }
-  async setReviewer(nodeId: string, engine: Engine) {
-    const choice = JSON.stringify({ [nodeId]: engine });
-    await this.#sql`INSERT INTO settings VALUES ('reviewers', ${choice})
-      ON CONFLICT (key) DO UPDATE SET value = (settings.value::jsonb || excluded.value::jsonb)::text`;
-  }
 
   async nodes(runId: string): Promise<NodeState[]> { return (await this.#sql`SELECT * FROM node_states WHERE run_id = ${runId}`).map(toNode); }
   /** What a list of runs shows of each: the status of every step, and how serious the findings are. */

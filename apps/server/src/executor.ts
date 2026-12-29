@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { ENGINES, ENGINE_NAME } from "@torii/shared";
 import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, ReviewEvent, Run, Thread } from "@torii/shared";
+import { type FlowKind, type Step, flowOf } from "@torii/shared/flow";
 import type { Accounts } from "./accounts.ts";
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
 import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
-import { DEFAULT_FLOW, FOLLOW_FLOW, flowWith, withEngine } from "./flow.ts";
+import { stepsOf, withEngine } from "./flow.ts";
 import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen, news, openThreads, undoThreadChanges, withVerdicts } from "./follow.ts";
 import { type GitHub, GitHubError } from "./github.ts";
 import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
@@ -111,12 +112,19 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     return a;
   }
 
+  /** The reviewing steps of the next reviews. Those in progress keep the flow they started with. */
+  async steps(kind: FlowKind): Promise<Step[]> {
+    const { store } = this.#d;
+    return stepsOf(kind, await store.steps(kind), await store.reviewers());
+  }
+
   /** A first review, or another round if the last one left something open. */
   async start(pull: Pull): Promise<string> {
     const id = randomUUID();
     const { store, runners } = this.#d;
     const again = await this.#followUp(pull);
-    const flow = flowWith(await store.reviewers(), again ? FOLLOW_FLOW : DEFAULT_FLOW);
+    const kind: FlowKind = again ? "follow" : "review";
+    const flow = flowOf(kind, await this.steps(kind));
     // A step whose AI is not connected or has no usage left goes to one that can do it, instead of failing.
     const able = await this.#able();
     const moved = flow.nodes.filter((n) => n.engine && able.length && !able.includes(n.engine))

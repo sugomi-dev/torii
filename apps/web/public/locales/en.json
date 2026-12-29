@@ -134,13 +134,53 @@
     "undoAll": "Undo all",
     "undone": "Undone"
   },
+  "flow": {
+    "title": "Flow",
+    "kind": {"review": "First review", "follow": "Follow-up rounds"},
+    "about": {
+      "review": "What happens when a pull request asks for your review. The steps in the middle run side by side, and what they find is joined for you to decide.",
+      "follow": "What happens when the author answers or pushes after a review was published."
+    },
+    "add": "Add a step",
+    "addAbout": "Another look at the same code. Each step is one more request to the AI, on your own account.",
+    "always": "Always there",
+    "unnamed": "Unnamed",
+    "name": "Name",
+    "nameHint": "Shown next to what this step finds.",
+    "engine": "Who does it",
+    "engineHint": "If it is not connected or has no usage left, the other one does the step.",
+    "prompt": "What to look for",
+    "promptPlaceholder": "Look for queries inside loops and lists without a limit.",
+    "promptHint": "Say only what matters in this step. Torii already tells the AI how to read the code, what not to report and how to answer.",
+    "remove": "Remove this step",
+    "onlyOne": "A review needs at least one step.",
+    "recheckAbout": "Checks if each open finding was solved, and writes the answer to the author. Without it nothing would be closed, so it can't be removed: only who does it can change.",
+    "fixed": {
+      "checkout": "Downloads the code of the pull request, without running anything from it.",
+      "merge": "Joins what the steps found. Two on the same line become one.",
+      "approval": "Waits for you to discuss, edit and choose what goes to GitHub. In the follow-up rounds, the autopilot can decide for you.",
+      "publish": "Posts the review on GitHub, under your name."
+    },
+    "presets": {
+      "performance": {"label": "Performance risks", "about": "Queries in loops, missing limits, wasted work", "prompt": "Look for performance risks that the code itself shows: queries or requests inside loops, lists read without a limit, filters on columns that the migrations here leave without an index, work repeated for nothing, memory that only grows and slow operations that block others. You can't measure anything, so never say that something is slow: say in which condition it becomes a problem, such as a customer with many orders."},
+      "tests": {"label": "Tests", "about": "What changed and nothing tests", "prompt": "Look for behavior this change adds or alters that no test covers, and for tests that would pass even if the code were wrong. Point only to cases where a mistake would matter, and say which case to test."},
+      "breaking": {"label": "Compatibility", "about": "APIs, data and settings that stop working", "prompt": "Look for changes that break who already uses this: public APIs, response formats, database migrations, stored data, settings and environment variables. Say who breaks and how to change it safely."},
+      "blank": {"label": "Blank", "about": "Write your own instructions"}
+    },
+    "save": "Save flow",
+    "discard": "Discard changes",
+    "reset": "Back to the default",
+    "resetConfirm": "Your steps in this flow will be deleted. Go back to the default?",
+    "unsaved": "There are changes you didn't save.",
+    "applies": "Changes apply to new reviews."
+  },
   "settings": {
     "title": "Settings",
     "back": "Back to reviews",
     "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
     "claude": {"usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
     "codex": {"about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
-    "reviewers": {"title": "Who reviews", "about": "For new reviews. If the one you chose is not connected or has no usage left, the other does the step.", "label": "Who reviews: {{step}}"},
+    "reviewers": {"title": "Who reviews", "about": "The steps of a review, what each one looks for and who does it are in the flow.", "edit": "Edit the flow"},
     "language": {"title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request", "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."}
   },
   "follow": {

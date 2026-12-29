@@ -1,56 +1,39 @@
+import { randomUUID } from "node:crypto";
 import type { Engine, Flow } from "@torii/shared";
+import { DEFAULT_STEPS, FIXED_LABELS, type FlowKind, STEP_LIMITS, type Step } from "@torii/shared/flow";
+import { Refused } from "./refused.ts";
 
-/** The built-in flow. The executor runs any acyclic graph of these nodes; an editor comes next. */
-export const DEFAULT_FLOW: Flow = {
-  name: "Default review",
-  nodes: [
-    { id: "checkout", type: "checkout", label: "Checkout", position: { x: 0, y: 90 } },
-    {
-      id: "bugs", type: "review", label: "Bugs", engine: "claude", position: { x: 260, y: 0 },
-      prompt: "Look for correctness bugs: wrong logic, unhandled cases, broken contracts with callers, race conditions, data loss and error handling that hides failures.",
-    },
-    {
-      id: "security", type: "review", label: "Security", engine: "codex", position: { x: 260, y: 180 },
-      prompt: "Look for security problems: injection, missing authentication or authorization, leaked secrets or personal data, unsafe deserialization, SSRF, path traversal and unsafe dependencies.",
-    },
-    { id: "merge", type: "merge", label: "Merge findings", position: { x: 520, y: 90 } },
-    { id: "approval", type: "approval", label: "Your decision", position: { x: 780, y: 90 } },
-    { id: "publish", type: "publish", label: "Publish", position: { x: 1040, y: 90 } },
-  ],
-  edges: [
-    { from: "checkout", to: "bugs" }, { from: "checkout", to: "security" },
-    { from: "bugs", to: "merge" }, { from: "security", to: "merge" },
-    { from: "merge", to: "approval" }, { from: "approval", to: "publish" },
-  ],
-};
+/** The steps to use: the user's, or the built-in ones. `chosen` is who did each of those before the steps could be edited. */
+export function stepsOf(kind: FlowKind, saved: Step[] | null, chosen: Record<string, Engine>): Step[] {
+  return saved ?? DEFAULT_STEPS[kind].map((s) => ({ ...s, engine: chosen[s.id] ?? s.engine }));
+}
 
-/** When something happened after a review was published: checks what was open, and looks for problems in what changed. */
-export const FOLLOW_FLOW: Flow = {
-  name: "Follow-up",
-  nodes: [
-    { id: "checkout", type: "checkout", label: "Checkout", position: { x: 0, y: 90 } },
-    { id: "recheck", type: "recheck", label: "Open findings", engine: "claude", position: { x: 260, y: 0 } },
-    {
-      id: "changes", type: "review", label: "New problems", engine: "codex", position: { x: 260, y: 180 },
-      prompt: "Look for correctness bugs and security problems in what changed since the last review.",
-    },
-    { id: "merge", type: "merge", label: "Merge findings", position: { x: 520, y: 90 } },
-    { id: "approval", type: "approval", label: "Your decision", position: { x: 780, y: 90 } },
-    { id: "publish", type: "publish", label: "Publish", position: { x: 1040, y: 90 } },
-  ],
-  edges: [
-    { from: "checkout", to: "recheck" }, { from: "checkout", to: "changes" },
-    { from: "recheck", to: "merge" }, { from: "changes", to: "merge" },
-    { from: "merge", to: "approval" }, { from: "approval", to: "publish" },
-  ],
-};
-
-/** Every step an AI does. */
-export const REVIEWERS = [...DEFAULT_FLOW.nodes, ...FOLLOW_FLOW.nodes].filter((n) => n.engine);
-
-/** A built-in flow with the engines the user chose. */
-export function flowWith(chosen: Record<string, Engine>, flow = DEFAULT_FLOW): Flow {
-  return { ...flow, nodes: flow.nodes.map((n) => (n.engine ? { ...n, engine: chosen[n.id] ?? n.engine } : n)) };
+/**
+ * What the user sent, ready to save. The name tells whose a finding is, in a list separated by commas, so it
+ * has to be unique and without them. A step that is new gets its id here.
+ */
+export function checkSteps(kind: FlowKind, sent: Step[], current: Step[]): Step[] {
+  if (sent.length > STEP_LIMITS.steps) throw new Refused("There are too many steps.");
+  const known = new Map([...DEFAULT_STEPS[kind], ...current].map((s) => [s.id, s.type]));
+  const names = new Set(FIXED_LABELS.map((l) => l.toLowerCase()));
+  const ids = new Set<string>();
+  const steps = sent.map((s): Step => {
+    const label = s.label.replace(/\s+/g, " ").trim();
+    const prompt = s.type === "recheck" ? "" : s.prompt.trim();
+    if (!label) throw new Refused("Every step needs a name.");
+    if (label.includes(",")) throw new Refused("The name of a step can't have a comma.");
+    if (names.has(label.toLowerCase())) throw new Refused(`There is already a step called ${label}.`);
+    names.add(label.toLowerCase());
+    if (s.type === "review" && !prompt) throw new Refused(`Say what ${label} should look for.`);
+    const id = known.get(s.id) === s.type && !ids.has(s.id) ? s.id : `step-${randomUUID().slice(0, 8)}`;
+    ids.add(id);
+    return { id, type: s.type, label, engine: s.engine, prompt };
+  });
+  // The follow-up is there to check what was open; without that step nothing would ever be closed.
+  const rechecks = steps.filter((s) => s.type === "recheck").length;
+  if (rechecks !== (kind === "follow" ? 1 : 0)) throw new Refused("The step that checks the open findings can't be removed or added.");
+  if (kind === "review" && !steps.length) throw new Refused("A review needs at least one step.");
+  return steps;
 }
 
 /** With another AI in one step. The model goes, because it belongs to the AI that left. */
