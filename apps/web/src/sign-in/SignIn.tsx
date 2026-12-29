@@ -20,7 +20,8 @@ function CodeSignIn({ fail }: { fail: (error: SignInError | null) => void }) {
       const answer = await checkSignIn().catch(() => ({ result: "pending" as const, interval: undefined }));
       if (gone) return;
       if (answer.result === "pending") wait(answer.interval ?? seconds);
-      else if (answer.result === "ok") location.assign("/");
+      // Whoever followed a link to a review goes on to it.
+      else if (answer.result === "ok") { if (location.hash === "#signin") location.assign("/"); else location.reload(); }
       else { setStarted(null); fail(answer.result); }
     };
     // One second more than GitHub asks for, because it punishes who comes early.
@@ -44,13 +45,13 @@ function CodeSignIn({ fail }: { fail: (error: SignInError | null) => void }) {
   );
 }
 
-export function Welcome() {
+export function SignIn() {
   const { t } = useTranslation();
   const [error, setError] = useState<SignInError | null>(null);
   return (
     <main className="signin">
-      <Logo />
-      <p>{t("welcome.intro")}</p>
+      <a href="#" className="home-link" aria-label={t("landing.home")}><Logo /></a>
+      <h1>{t("welcome.title")}</h1>
       {error && <p className="error">{t(`welcome.errors.${error}`)}</p>}
       <p>{t("welcome.about")}</p>
       <ul className="permissions">

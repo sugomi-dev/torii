@@ -9,7 +9,8 @@ import { FlowPage } from "./flow/FlowPage.tsx";
 import { Home } from "./inbox/Home.tsx";
 import { RunView } from "./reviews/RunView.tsx";
 import { Settings } from "./settings/Settings.tsx";
-import { Welcome } from "./sign-in/Welcome.tsx";
+import { Landing } from "./sign-in/Landing.tsx";
+import { SignIn } from "./sign-in/SignIn.tsx";
 
 /** A refused input comes as the validator's list of problems. */
 function messageOf(e: unknown): string {
@@ -35,13 +36,14 @@ export function App() {
     try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice(messageOf(e)); }
   };
 
-  if (isSignedOut(error)) return <Welcome />;
+  // Anything else in the address is a section of the landing page.
+  if (isSignedOut(error)) return id && /^(signin|settings|flow|[0-9a-f-]{36})$/.test(id) ? <SignIn /> : <Landing />;
   if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
   const limited = ENGINES.filter((e) => state.engines[e].limited);
   const settings = id === "settings";
   const flow = id === "flow";
-  const review = settings || flow ? null : id;
+  const review = id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
   const todo = [
     state.installations?.length === 0 && t("common.noRepository"),
     ...limited.map((e) => t("common.outOfUsage", { name: ENGINE_NAME[e], detail: state.engines[e].limited })),

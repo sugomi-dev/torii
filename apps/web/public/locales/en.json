@@ -28,7 +28,7 @@
     "noRepository": "Torii can't see any repository yet."
   },
   "welcome": {
-    "intro": "Pull requests that ask for your review get one here first. You decide what goes to GitHub.",
+    "title": "Sign in to Torii",
     "about": "You need an invitation from whoever runs this Torii. The sign-in uses the GitHub app Torii by Sugomi, which can only:",
     "canReview": "read pull requests and post reviews",
     "canRead": "read code, never change it",
@@ -39,6 +39,80 @@
     "waiting": "This page continues by itself when you finish there.",
     "signIn": "Sign in with GitHub",
     "errors": {"uninvited": "That GitHub user has no invitation. Ask whoever runs this Torii for one.", "signin": "The sign-in did not finish. Try again."}
+  },
+  "landing": {
+    "home": "Torii, home",
+    "how": "How it works",
+    "signIn": "Sign in",
+    "skip": "Skip to content",
+    "title": "Pull requests, read before they reach you",
+    "about": "When someone asks for your review, Claude Code and Codex read the code first. You discuss what they found, keep what matters, and publish it under your name.",
+    "cta": "Sign in with GitHub",
+    "seeHow": "See how it works",
+    "demo": {
+      "caption": "An example review, waiting for a decision.",
+      "pull": "Retry failed payments",
+      "checkout": "Checkout",
+      "files": "6 files",
+      "bugs": "Bugs",
+      "security": "Security",
+      "merge": "Merge",
+      "decision": "Your decision",
+      "publish": "Publish",
+      "none": "0 findings",
+      "one": "1 finding",
+      "finding": "A retry can charge the customer twice",
+      "where": "payments/retry.ts:42",
+      "why": "The timeout can come after the charge went through. Send the same idempotency key on every attempt.",
+      "ask": "The provider already handles that for 24 hours. Is it still a problem?",
+      "reply": "Yes, but a smaller one: the job retries for up to 3 days. I lowered it to medium and explained the window.",
+      "changed": "Severity: high → medium",
+      "undo": "Undo"
+    },
+    "steps": {
+      "title": "From the request to the approval",
+      "notice": "It notices the request",
+      "noticeText": "Torii asks GitHub every minute. There are no webhooks to set up, and you don't need to be an admin of the repository.",
+      "read": "The AIs read the code",
+      "readText": "Each step looks for one thing, such as bugs or security, and you choose which AI does it. When one runs out of usage, the other takes its place.",
+      "decide": "You decide",
+      "decideText": "Keep a finding, reword it or drop it. In the first review, nothing reaches GitHub until you publish.",
+      "follow": "It follows up",
+      "followText": "When the author answers or pushes code, every open point is checked again: fixed, not a problem, accepted or still open."
+    },
+    "talk": {
+      "title": "Disagree with it",
+      "text": "Tell the AI why a finding is wrong, or ask for another language or a softer tone. The list changes as you talk, and every change can be undone.",
+      "end": "That final list is what gets published, as a comment, a request for changes or an approval."
+    },
+    "yours": {
+      "title": "Set up the way you review",
+      "flow": "Your flow",
+      "flowText": "Add steps for performance, tests or your own rules, and write what each one looks for.",
+      "language": "Your language",
+      "languageText": "Reviews follow the language of the pull request, or the one you choose. The panel is in English and Portuguese.",
+      "autopilot": "Autopilot, if you want",
+      "autopilotText": "Decide the first review, and Torii can answer, close what is solved and approve the next rounds in your name. It is off until you turn it on."
+    },
+    "trust": {
+      "title": "What it can touch",
+      "github": "On GitHub",
+      "githubText": "It reads code and pull requests, and writes reviews, only on the repositories you choose. It can't change code.",
+      "code": "Your code",
+      "codeText": "Nothing from a pull request is executed. The code goes to the AI you connect, Anthropic or OpenAI, under your own account.",
+      "keys": "Your accounts",
+      "keysText": "API keys are encrypted, and used only in your reviews. The AIs never get your GitHub access."
+    },
+    "end": {
+      "title": "Let it read the next one first",
+      "invited": "Torii is by invitation for now. If you have one, sign in with the GitHub user that was invited.",
+      "ask": "Ask for an invitation",
+      "byInvitation": "You need an invitation from whoever runs this Torii."
+    },
+    "footer": {
+      "by": "A tool by <a>Sugomi</a>",
+      "contact": "Contact"
+    }
   },
   "home": {
     "title": "Reviews",

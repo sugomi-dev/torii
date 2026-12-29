@@ -28,7 +28,7 @@
     "noRepository": "O Torii ainda não enxerga nenhum repositório."
   },
   "welcome": {
-    "intro": "As PRs que pedem a sua review passam por uma aqui primeiro. Você decide o que vai para o GitHub.",
+    "title": "Entrar no Torii",
     "about": "Você precisa de um convite de quem mantém este Torii. O login usa o app Torii by Sugomi no GitHub, que só pode:",
     "canReview": "ler PRs e publicar reviews",
     "canRead": "ler o código, nunca alterar",
@@ -39,6 +39,80 @@
     "waiting": "Esta página continua sozinha quando você terminar lá.",
     "signIn": "Entrar com o GitHub",
     "errors": {"uninvited": "Esse usuário do GitHub não tem convite. Peça um a quem mantém este Torii.", "signin": "O login não foi concluído. Tente de novo."}
+  },
+  "landing": {
+    "home": "Torii, início",
+    "how": "Como funciona",
+    "signIn": "Entrar",
+    "skip": "Ir para o conteúdo",
+    "title": "PRs lidas antes de chegarem em você",
+    "about": "Quando alguém pede a sua review, o Claude Code e o Codex leem o código primeiro. Você discute o que eles acharam, fica com o que importa e publica no seu nome.",
+    "cta": "Entrar com o GitHub",
+    "seeHow": "Ver como funciona",
+    "demo": {
+      "caption": "Uma review de exemplo, esperando a decisão.",
+      "pull": "Tentar de novo os pagamentos que falharam",
+      "checkout": "Baixar código",
+      "files": "6 arquivos",
+      "bugs": "Bugs",
+      "security": "Segurança",
+      "merge": "Juntar",
+      "decision": "Sua decisão",
+      "publish": "Publicar",
+      "none": "0 pontos",
+      "one": "1 ponto",
+      "finding": "Uma nova tentativa pode cobrar o cliente duas vezes",
+      "where": "payments/retry.ts:42",
+      "why": "O tempo pode esgotar depois que a cobrança passou. Mande a mesma chave de idempotência em todas as tentativas.",
+      "ask": "O provedor já cuida disso por 24 horas. Ainda é um problema?",
+      "reply": "Sim, mas menor: o job tenta por até 3 dias. Baixei para média e expliquei esse intervalo.",
+      "changed": "Gravidade: alta → média",
+      "undo": "Desfazer"
+    },
+    "steps": {
+      "title": "Do pedido até a aprovação",
+      "notice": "Ele percebe o pedido",
+      "noticeText": "O Torii pergunta ao GitHub a cada minuto. Não tem webhook para configurar, e você não precisa ser admin do repositório.",
+      "read": "As IAs leem o código",
+      "readText": "Cada etapa procura uma coisa, como bugs ou segurança, e você escolhe qual IA faz. Quando uma fica sem limite de uso, a outra assume.",
+      "decide": "Você decide",
+      "decideText": "Mantenha um ponto, mude o texto ou descarte. Na primeira review, nada chega ao GitHub até você publicar.",
+      "follow": "Ele acompanha",
+      "followText": "Quando o autor responde ou envia código, cada ponto aberto é conferido de novo: corrigido, não é problema, aceito ou ainda aberto."
+    },
+    "talk": {
+      "title": "Discorde dele",
+      "text": "Diga à IA por que um ponto está errado, ou peça outro idioma ou um tom mais leve. A lista muda enquanto vocês conversam, e toda mudança pode ser desfeita.",
+      "end": "Essa lista final é o que vai ser publicado, como comentário, pedido de alterações ou aprovação."
+    },
+    "yours": {
+      "title": "Do jeito que você revisa",
+      "flow": "Seu fluxo",
+      "flowText": "Adicione etapas de desempenho, testes ou das suas próprias regras, e escreva o que cada uma procura.",
+      "language": "Seu idioma",
+      "languageText": "As reviews seguem o idioma da PR, ou o que você escolher. O painel está em português e inglês.",
+      "autopilot": "Piloto automático, se quiser",
+      "autopilotText": "Decida a primeira review, e o Torii pode responder, fechar o que foi resolvido e aprovar as próximas rodadas no seu nome. Ele só funciona se você ligar."
+    },
+    "trust": {
+      "title": "No que ele pode mexer",
+      "github": "No GitHub",
+      "githubText": "Ele lê código e PRs, e escreve reviews, só nos repositórios que você escolher. Não consegue alterar código.",
+      "code": "No seu código",
+      "codeText": "Nada de uma PR é executado. O código vai para a IA que você conectar, Anthropic ou OpenAI, na sua própria conta.",
+      "keys": "Nas suas contas",
+      "keysText": "As chaves de API são criptografadas e usadas só nas suas reviews. As IAs nunca recebem o seu acesso ao GitHub."
+    },
+    "end": {
+      "title": "Deixe ele ler a próxima primeiro",
+      "invited": "Por enquanto, o Torii é só para convidados. Se você tem um convite, entre com o usuário do GitHub que foi convidado.",
+      "ask": "Pedir um convite",
+      "byInvitation": "Você precisa de um convite de quem mantém este Torii."
+    },
+    "footer": {
+      "by": "Uma ferramenta da <a>Sugomi</a>",
+      "contact": "Contato"
+    }
   },
   "home": {
     "title": "Reviews",
