@@ -15,7 +15,7 @@ export async function searchRuns(sql: postgres.Sql, repo: string, page: number) 
 export function averageDuration(runs: { startedAt: number; finishedAt: number | null }[]) {
   const finished = runs.filter((run) => run.finishedAt !== null);
   const total = finished.reduce((sum, run) => sum + (run.finishedAt! - run.startedAt), 0);
-  return Math.round(total / runs.length / 1000);
+  return Math.round(total / finished.length / 1000);
 }
 
 export async function saveExport(name: string, runs: unknown[]) {
