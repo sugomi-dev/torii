@@ -49,7 +49,7 @@ export class ChatGPT {
     };
     const url = new URL(`${this.#config.openaiAuthUrl}/api/accounts/authorize`);
     url.search = new URLSearchParams({
-      response_type: "code", client_id: attempt.known?.clientId ?? "dynamic_agent_client", ...(attempt.known ? {} : { agent_name_hint: "Torii" }),
+      response_type: "code", client_id: attempt.known?.clientId ?? "dynamic_agent_client", ...(attempt.known ? {} : { agent_name_hint: "Torii - Sugomi" }),
       ext_agent_host_id: attempt.hostId, redirect_uri: REDIRECT, scope: SCOPE, resource: RESOURCE, state: attempt.state, nonce: attempt.nonce,
       code_challenge: createHash("sha256").update(attempt.verifier).digest("base64url"), code_challenge_method: "S256",
       ...(attempt.known?.email ? { login_hint: attempt.known.email } : {}),

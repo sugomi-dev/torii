@@ -312,7 +312,7 @@ test("Torii uses the owner's ChatGPT plan, as an app of its own", async () => {
 
   const first = await signIn();
   assert.equal(first.result, "ok");
-  assert.deepEqual([first.asked.get("client_id"), first.asked.get("agent_name_hint")], ["dynamic_agent_client", "Torii"]);
+  assert.deepEqual([first.asked.get("client_id"), first.asked.get("agent_name_hint")], ["dynamic_agent_client", "Torii - Sugomi"]);
   const exchange = openai.asked.at(-1)!;
   assert.deepEqual([exchange.client_id, createHash("sha256").update(exchange.code_verifier!).digest("base64url")], ["oaiapp_1", first.asked.get("code_challenge")]);
   assert.deepEqual([await plan(), (await api.state.query()).engines.codex.ready], [{ email: "me@openai.test" }, true]);
