@@ -69,7 +69,7 @@ summary { cursor: pointer; }
 details > p { margin-top: 6px; }
 .log { margin-top: 8px; max-height: 420px; overflow: auto; padding: 12px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
 .log li { display: flex; gap: 12px; }
-.log time { color: var(--muted); white-space: nowrap; }
+.log time { color: var(--muted); white-space: nowrap; flex: none; }
 .log span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .log .tool span { color: var(--blue); } .log .warn span { color: var(--amber); }
 
