@@ -1,6 +1,6 @@
 import type { AutopilotStop, Change, Finding, ReviewEvent, Thread } from "@torii/shared";
 import { randomUUID } from "node:crypto";
-import { Refused } from "./runner-client.ts";
+import { Refused } from "./refused.ts";
 
 export interface Comment { author: string; text: string; at: number }
 /** What people said on a pull request, as GitHub has it now. */

@@ -82,12 +82,17 @@ mise install && pnpm install
 pnpm dev     # everything in Docker, reloading as you edit: http://localhost:5173
 pnpm db      # only Postgres, enough for the tests
 pnpm test    # Vitest: real server, runner, Postgres and git; fake GitHub and AIs
-pnpm check
+pnpm check   # types, then the rules of sugomi.json
 ```
 
 `pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data, GitHub App and AI sign-ins are separate
 from the real installation: add `-f docker-compose.dev.yml` to the Claude Code command above. After changing
 dependencies, run it again.
+
+`pnpm check` also runs [sugomi](https://github.com/sugomi-dev/sugomi-js), set up in `sugomi.json`: unused code and
+dependencies, variables missing from `.env.example`, licenses, and the rules of the
+[architecture](docs/architecture.md). A variable that is not for whoever installs Torii goes in `env.ignore`.
+In Claude Code, the same rules refuse a write that breaks them.
 
 **Translating the panel.** The texts are in `apps/web/public/locales`, served as static files: one file for the panel, and one for what
 the server says. Copy the ones of an existing language, translate, and list them in `apps/web/src/i18n.ts`.

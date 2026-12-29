@@ -1,5 +1,6 @@
-import type { Pull, ReviewEvent } from "@torii/shared";
+import type { Pull } from "@torii/shared";
 import type { InboxPull } from "./db.ts";
+import type { ReviewRequest } from "./findings.ts";
 import type { Conversation } from "./follow.ts";
 
 /** GitHub answered, and the answer was no. */
@@ -12,13 +13,6 @@ export class GitHubError extends Error {
 }
 
 export interface Installation { appSlug: string; account: string; all: boolean; url: string; suspended: boolean; permissions: Record<string, string> }
-
-export interface ReviewRequest {
-  commit_id: string;
-  event: ReviewEvent;
-  body: string;
-  comments: { path: string; line: number; side: "RIGHT"; body: string }[];
-}
 
 export class GitHub {
   #api: string;

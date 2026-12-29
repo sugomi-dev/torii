@@ -10,7 +10,8 @@ import { DEFAULT_FLOW, FOLLOW_FLOW, flowWith } from "./flow.ts";
 import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen, news, openThreads, undoThreadChanges, withVerdicts } from "./follow.ts";
 import { type GitHub, GitHubError } from "./github.ts";
 import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
-import { Refused, type Runners } from "./runner-client.ts";
+import { Refused } from "./refused.ts";
+import type { Runners } from "./runner-client.ts";
 import type { Workspaces } from "./workspace.ts";
 
 export { Refused };

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "sugomi": {
+      "command": "./node_modules/.bin/sugomi",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

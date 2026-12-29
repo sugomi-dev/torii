@@ -12,12 +12,15 @@
   "scripts": {
     "dev": "docker compose -f docker-compose.dev.yml up --build",
     "build": "pnpm --filter @torii/web build",
-    "check": "pnpm -r --parallel check",
+    "check": "pnpm -r --parallel check && pnpm check:graph",
+    "check:graph": "sugomi dead && sugomi check && sugomi env && sugomi licenses && sugomi doctor --strict && sugomi decisions --write --check && sugomi map --check",
+    "docs:graph": "sugomi decisions --write && sugomi map",
     "test": "vitest run",
     "db": "docker compose -f docker-compose.dev.yml up -d --wait postgres"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "sugomi": "0.14.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

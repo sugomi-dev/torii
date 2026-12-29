@@ -1,0 +1,110 @@
+{
+  "$schema": "./node_modules/sugomi/schema.json",
+  "governance": "closed",
+  "dead": {
+    "entries": { "production": ["apps/server/src/main.ts", "apps/runner/src/main.ts", "apps/web/src/main.tsx"] }
+  },
+  "decisions": [
+    {
+      "id": "runner-isolated",
+      "title": "The runner knows nothing but how to run an AI",
+      "why": "It reads untrusted code with an AI that can be talked into things, so it must have no way to GitHub or to the database.",
+      "alternatives": [{ "option": "Run the CLIs inside the server", "whyNot": "a prompt injection would sit next to the GitHub token and the database", "refusedBy": "runner-alone" }]
+    },
+    {
+      "id": "api-boundary",
+      "title": "The panel talks to the server only through the API",
+      "why": "Importing server code would put it, and what it depends on, in the browser. Types are fine: they are what tRPC needs.",
+      "alternatives": [{ "option": "Share functions between the panel and the server", "whyNot": "what both need goes in packages/shared", "refusedBy": "web-types-only" }]
+    },
+    {
+      "id": "rules-without-io",
+      "title": "The rules of a review do no I/O",
+      "why": "What to post, what is solved and when to approve is decided in someone's name. It must be possible to read and test without GitHub, a database or an AI."
+    },
+    {
+      "id": "untrusted-code",
+      "title": "Nothing from a pull request is executed",
+      "why": "Anyone can open one. The server only downloads it with git, and the reviewers only read it.",
+      "alternatives": [{ "option": "Run the tests of the pull request", "whyNot": "it needs a sandbox of its own first" }]
+    },
+    {
+      "id": "least-permission",
+      "title": "The GitHub App asks for the least that works",
+      "why": "It writes reviews and reads code. It must never be able to change code.",
+      "alternatives": [
+        { "option": "An OAuth app", "whyNot": "its `repo` scope is full control of every repository" },
+        { "option": "Write access to contents, to resolve threads", "whyNot": "too much for that: Torii answers the thread and links to it" }
+      ],
+      "enforcement": "none",
+      "whyNotEnforceable": "The permissions are values in the app's manifest, not imports."
+    },
+    {
+      "id": "claude-sign-in",
+      "title": "Torii never handles the credentials of a Claude subscription",
+      "why": "Anthropic asks products built on Claude to use API keys. Whoever wants a subscription signs in to the official CLI, in its container.",
+      "enforcement": "none",
+      "whyNotEnforceable": "It is about what the panel asks for, not about imports."
+    }
+  ],
+  "layers": {
+    "order": [
+      ["apps/web/src/main.tsx", "apps/runner/src/main.ts"],
+      ["apps/web/src/Home.tsx", "apps/web/src/Settings.tsx"],
+      "apps/web/src/Decision.tsx",
+      ["apps/web/src", "apps/web/src/Threads.tsx", "apps/web/src/Graph.tsx"],
+      ["apps/web/src/api.ts", "apps/web/src/i18n.ts", "apps/web/src/drafts.ts"],
+      ["apps/web/src/server-text.ts", "apps/runner/src/engines.ts"],
+      "apps/server/src/main.ts",
+      "apps/server/src/app.ts",
+      "apps/server/src/router.ts",
+      "apps/server/src/poller.ts",
+      "apps/server/src/executor.ts",
+      ["apps/server/src", "apps/server/src/accounts.ts", "apps/server/src/workspace.ts", "apps/server/src/runner-client.ts"],
+      ["apps/server/src/claude-key.ts", "apps/server/src/github.ts"],
+      "apps/server/src/db.ts",
+      ["apps/server/src/findings.ts", "apps/server/src/follow.ts", "apps/server/src/flow.ts", "apps/server/src/prompts.ts", "apps/server/src/diff.ts"],
+      ["apps/server/src/config.ts", "apps/server/src/secrets.ts", "apps/server/src/refused.ts"],
+      "packages/shared"
+    ],
+    "allow": [
+      { "id": "runner-alone", "from": "apps/runner/src", "only": ["packages/shared"], "packages": ["node:*"], "decision": "runner-isolated", "why": "the runner uses only the shared types and Node itself" },
+      { "id": "shared-alone", "from": "packages/shared", "only": [], "packages": ["node:crypto"], "why": "every part uses it, so it depends on none" },
+      {
+        "id": "pure-rules",
+        "from": ["apps/server/src/findings.ts", "apps/server/src/follow.ts", "apps/server/src/flow.ts", "apps/server/src/prompts.ts", "apps/server/src/diff.ts"],
+        "only": ["apps/server/src/refused.ts", "packages/shared"], "packages": ["node:crypto"], "includeTypeOnly": false,
+        "decision": "rules-without-io", "why": "they take data and return data; the executor does the rest"
+      }
+    ],
+    "forbid": [
+      { "id": "web-types-only", "from": "apps/web", "to": ["apps/server", "apps/runner"], "includeTypeOnly": false, "decision": "api-boundary", "why": "only `import type` from the server" },
+      { "id": "one-api-client", "from": "apps/web/src", "exceptFrom": ["apps/web/src/api.ts"], "packages": ["@trpc/*"], "decision": "api-boundary", "why": "the connection, its errors and its live events are set up in api.ts" },
+      { "id": "server-alone", "from": "apps/server/src", "to": ["apps/web", "apps/runner"], "why": "it reaches the runner over HTTP and serves the panel as files" },
+      { "id": "sql-in-store", "from": "apps/server/src", "exceptFrom": ["apps/server/src/db.ts"], "packages": ["postgres"], "why": "all SQL is in the store" },
+      { "id": "http-at-the-edge", "from": "apps/server/src", "exceptFrom": ["apps/server/src/main.ts", "apps/server/src/app.ts"], "packages": ["hono", "@hono/*"], "why": "the rest of the server doesn't know it is behind HTTP" },
+      { "id": "only-git-runs", "from": "apps/server/src", "exceptFrom": ["apps/server/src/workspace.ts"], "packages": ["child_process", "node:child_process"], "decision": "untrusted-code", "why": "git, to download the pull request, is the only program the server starts" }
+    ],
+    "cycles": [{ "id": "no-loops", "roots": ["apps", "packages"], "why": "files that need each other can't be understood, or tested, one at a time" }]
+  },
+  "conventions": {
+    "ignore": ["**/test/bin/**", "vitest.config.ts"],
+    "rules": [
+      { "type": "presence", "id": "package-files", "roots": ["apps/*", "packages/*"], "require": ["package.json", "tsconfig.json"], "why": "without them `pnpm check` skips the package" },
+      { "type": "structure", "id": "package-folders", "roots": ["apps/*", "packages/*"], "allowedSubfolders": ["src", "test", "public"], "why": "tests are only found in test/, and the Docker images only copy src/" },
+      { "type": "structure", "id": "server-names", "roots": ["apps/server/src", "apps/runner/src", "packages/*/src"], "allowedSubfolders": [], "filenamePatterns": ["^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.ts$"], "why": "one word or a few, in kebab-case" },
+      { "type": "structure", "id": "web-names", "roots": "apps/web/src", "filenamePatterns": ["^[A-Z][A-Za-z]+\\.tsx$", "^main\\.tsx$", "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.(ts|css)$"], "why": "components in PascalCase.tsx, the rest in kebab-case" },
+      { "type": "structure", "id": "test-names", "roots": "apps/*/test", "filenamePatterns": ["\\.test\\.ts$"], "why": "Vitest skips any other name" },
+      { "type": "no-passthrough", "id": "no-passthrough", "roots": ["apps/*/src", "packages/*/src"], "why": "import from where things are" }
+    ]
+  },
+  "env": {
+    "ignore": [
+      "ANTHROPIC_API_URL", "GITHUB_API_URL", "GITHUB_WEB_URL", "TEST_DATABASE_URL",
+      "CLAUDE_RUNNER_URL", "CODEX_RUNNER_URL", "CODEX_CALLBACK_PORT",
+      "RUNNER_ENGINES", "RUNNER_HOST", "RUNNER_PORT", "RUNNER_TOKEN_FILE",
+      "SERVER_URL", "WORKSPACES_DIR"
+    ]
+  },
+  "licenses": { "forbid": ["GPL-*", "AGPL-*", "SSPL-*", "BUSL-*"], "includeDev": true }
+}

@@ -1,7 +1,7 @@
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
 import { GitHub, GitHubError } from "./github.ts";
-import { Refused } from "./runner-client.ts";
+import { Refused } from "./refused.ts";
 import { open, seal } from "./secrets.ts";
 
 /** The GitHub App this installation created for itself. */

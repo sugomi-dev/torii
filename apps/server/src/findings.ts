@@ -2,8 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { Change, Finding, ReviewEvent, Severity } from "@torii/shared";
 import { SEVERITIES } from "@torii/shared";
 import type { ParsedDiff } from "./diff.ts";
-import type { ReviewRequest } from "./github.ts";
-import { Refused } from "./runner-client.ts";
+import { Refused } from "./refused.ts";
+
+/** A review, as GitHub takes it. */
+export interface ReviewRequest {
+  commit_id: string;
+  event: ReviewEvent;
+  body: string;
+  comments: { path: string; line: number; side: "RIGHT"; body: string }[];
+}
 
 type Draft = Omit<Finding, "id" | "inline">;
 const rank = (s: Severity) => SEVERITIES.indexOf(s);

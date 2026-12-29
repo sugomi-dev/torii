@@ -1,6 +1,6 @@
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
-import { Refused } from "./runner-client.ts";
+import { Refused } from "./refused.ts";
 import { open, seal } from "./secrets.ts";
 
 /** The Anthropic API key the user typed in the settings. Stored encrypted, and never sent back to the browser. */

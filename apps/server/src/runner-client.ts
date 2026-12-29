@@ -1,9 +1,7 @@
 import type { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
+import { Refused } from "./refused.ts";
 import type { Engine, LogLine, RunnerEvent, Usage } from "@torii/shared";
-
-/** The request makes no sense in the current state. The message is for the user. */
-export class Refused extends Error {}
 
 export interface Job { engine: Engine; runId: string; prompt: string; schema: unknown; model?: string }
 export interface EngineStatus { ready: boolean; detail: string }
