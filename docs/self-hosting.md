@@ -13,8 +13,8 @@ You need Docker with Compose, and a domain if it runs on a VPS.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the others.
    In **Flow** you choose the steps, what each one looks for and who does it; if that one is not connected or has no usage left, another does it.
    Each one takes an API key. As the owner, you can also use your own plans:
-   - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
-     points to your own computer: paste its address in the settings to finish.
+   - **Codex:** click **Continue with ChatGPT** and allow Torii. The last page won't load, and that is expected: paste its
+     address in the settings to finish. In ChatGPT, Torii is an app of its own: in **Settings → Usage** you choose how much of the plan it may use.
    - **Claude Code:** sign in to it on the server with
      `docker compose exec claude claude auth login`.
 
@@ -68,5 +68,5 @@ no webhook, and these repository permissions: pull requests (read and write) and
 ## Starting over
 
 If you lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
-`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key', 'codex_key', 'gemini_key')"`
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key', 'codex_key', 'gemini_key', 'chatgpt')"`
 (with your own database, run that `DELETE` there)

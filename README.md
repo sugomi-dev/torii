@@ -49,7 +49,7 @@ One is enough, and each person uses their own account.
 | | API key | Your own plan |
 |---|---|---|
 | **Claude Code** | [Claude Console](https://platform.claude.com/settings/keys) | Only for the owner, by signing in to Claude Code on the server ([read this first](docs/self-hosting.md#about-claude-accounts)) |
-| **Codex** | [OpenAI Platform](https://platform.openai.com/api-keys) | Only for the owner, with **Sign in with ChatGPT** |
+| **Codex** | [OpenAI Platform](https://platform.openai.com/api-keys) | Only for the owner, with **Continue with ChatGPT**. Torii is an app of its own there, and you choose how much it may use |
 | **Gemini** | [Google AI Studio](https://aistudio.google.com/apikey) | No |
 
 For private code, use a Gemini key of a project with billing on: with the free quota, Google can use what it receives to improve its products, and

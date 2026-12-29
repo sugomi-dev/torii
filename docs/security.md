@@ -11,6 +11,8 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
   profile that hides the rest of the disk, its own credentials included. That sandbox needs namespaces
   Docker blocks by default, so the `codex` container runs with `seccomp=unconfined` and `apparmor=unconfined`,
   and what Codex runs has no capabilities.
+- With a ChatGPT plan, the server keeps the sign-in encrypted and gives the runner only a token that lasts an hour. The runner keeps that token too, and gives
+  Codex a password that works only for that job.
 - Gemini runs in Google's Antigravity CLI, in a container like the one of Codex. The commands it runs see only the workspace, can't write and
   have no network. They could read the API key in its environment, so the runner keeps the key and gives the CLI a password that
   works only for that job. Web search is refused.

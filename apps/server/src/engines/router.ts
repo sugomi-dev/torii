@@ -6,7 +6,9 @@ export const enginesRouter = t.router({
     .mutation(({ ctx: { me }, input }) => me.engines.saveKey(input.engine, input.key)),
   removeKey: authed.input(z.object({ engine })).mutation(({ ctx: { me }, input }) => me.engines.removeKey(input.engine)),
   // A ChatGPT plan may only be used where its owner controls the machine, so nobody else can bring theirs here.
-  startCodexLogin: ownerOnly.mutation(({ ctx: { me } }) => me.engines.startCodexLogin()),
-  finishCodexLogin: ownerOnly.input(z.object({ address: z.url().max(8000) })).mutation(({ ctx: { me }, input }) => me.engines.finishCodexLogin(input.address)),
+  startChatGPT: ownerOnly.mutation(({ ctx: { me } }) => me.engines.startChatGPT()),
+  finishChatGPT: ownerOnly.input(z.object({ address: z.url().max(8000) })).mutation(({ ctx: { me }, input }) => me.engines.finishChatGPT(input.address)),
+  leaveChatGPT: ownerOnly.mutation(({ ctx: { me } }) => me.engines.leaveChatGPT()),
+  // For who signed in to Codex itself, on the server.
   codexLogout: ownerOnly.mutation(({ ctx: { me } }) => me.engines.codexLogout()),
 });

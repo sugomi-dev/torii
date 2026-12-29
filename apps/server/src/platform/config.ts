@@ -38,6 +38,7 @@ export function loadConfig() {
       app: { slug: process.env.GITHUB_APP_SLUG || "torii-by-sugomi", clientId: process.env.GITHUB_APP_CLIENT_ID || "Iv23liZU9WXKUl4B1ynd" },
     },
     openaiUrl: process.env.OPENAI_API_URL ?? "https://api.openai.com",
+    openaiAuthUrl: process.env.OPENAI_AUTH_URL ?? "https://auth.openai.com",
     anthropicUrl: process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com",
     geminiUrl: process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com",
     runners: {

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import { createServer } from "node:http";
 import { type AddressInfo, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -24,6 +25,16 @@ const PUBLIC = "http://torii.test";
 const RUNNER_PORT = 20_000 + (process.pid % 20_000);
 
 const sha = { base: "", head: "", fixed: "" };
+let githubUrl = "";
+const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const openai = {
+  keys: generateKeyPairSync("rsa", { modulusLength: 2048 }), signer: null as KeyObject | null, tokens: 0, lifetime: 3600, over: false, spent: false, originator: "", scope: "openid chatgpt.tokens.use.direct",
+  claims: {} as Record<string, unknown>, asked: [] as Record<string, string>[], revoked: [] as string[],
+  idToken() {
+    const text = `${b64({ alg: "RS256", kid: "k1" })}.${b64({ iss: githubUrl, sub: "user-1", email: "me@openai.test", exp: Date.now() / 1000 + 600, ...this.claims })}`;
+    return `${text}.${sign("RSA-SHA256", Buffer.from(text), this.signer ?? this.keys.privateKey).toString("base64url")}`;
+  },
+};
 const github = { typed: "yes", login: "me", installed: ["acme/app"], tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, geminiSpent: false };
 /** Everyone else on GitHub. Their tokens don't change. */
 const others: Record<string, { id: number; requested: number[] }> = { mallory: { id: 66, requested: [] }, bob: { id: 2, requested: [] } };
@@ -45,6 +56,21 @@ const fake = createServer(async (req, res) => {
     github.tokens++;
     return send({ access_token: `gh-token-${github.tokens}`, refresh_token: `refresh-${github.tokens}`, expires_in: github.lifetime });
   }
+  if (url.pathname === "/.well-known/jwks.json") return send({ keys: [{ ...openai.keys.publicKey.export({ format: "jwk" }), kid: "k1" }] });
+  if (url.pathname === "/api/accounts/oauth/revoke") { openai.revoked.push(new URLSearchParams(raw).get("token")!); return send({}); }
+  if (url.pathname === "/api/accounts/oauth/token") {
+    const form = Object.fromEntries(new URLSearchParams(raw));
+    openai.asked.push(form);
+    if (openai.over || (form.grant_type === "refresh_token" && form.refresh_token !== `refresh-${openai.tokens}`)) return send({ error: "invalid_grant" }, 400);
+    return send({ access_token: `plan-${++openai.tokens}`, refresh_token: `refresh-${openai.tokens}`, id_token: openai.idToken(), expires_in: openai.lifetime, scope: openai.scope });
+  }
+  if (url.pathname === "/v1/responses") {
+    if (req.headers.authorization !== `Bearer plan-${openai.tokens}`) return send({}, 401);
+    openai.originator = String(req.headers.originator);
+    if (openai.spent) return send({ error: { code: "subscription_sharing_usage_limit_exceeded", message: "x" } }, 429);
+    return send({});
+  }
+  if (url.pathname === "/v1/models" && req.headers.authorization?.startsWith("Bearer plan-")) return send({ models: [{ slug: "hidden", visibility: "hide" }, { slug: "gpt-plan", visibility: "list" }, { slug: "gpt-mini", visibility: "list" }] });
   if (url.pathname === "/v1/models") return send({}, req.headers["x-api-key"] === "sk-ant-api-good" || req.headers.authorization === "Bearer sk-openai-bob" ? 200 : 401);
   if (url.pathname === "/v1beta/models") return req.headers["x-goog-api-key"] === "AIza-good" ? send({}) : send({ error: { code: 400, message: "API key not valid." } }, 400);
   if (url.pathname.startsWith("/v1beta/models/")) {
@@ -165,13 +191,13 @@ beforeAll(async () => {
 
   await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
   await new Promise<void>((r) => mail.listen(0, "127.0.0.1", r));
-  const githubUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+  githubUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
   // The token exchange and git share one address on GitHub. Here git reads a folder.
   const realFetch = globalThis.fetch;
   globalThis.fetch = ((url: any, init: any) => realFetch(String(url).replace(`file://${dir}/login`, `${githubUrl}/login`), init)) as typeof fetch;
 
   runner = spawn(process.execPath, [join(import.meta.dirname, "../../runner/src/main.ts")], {
-    env: { PATH: `${join(import.meta.dirname, "bin")}:${process.env.PATH}`, HOME: dir, RUNNER_TOKEN: "runner-token", RUNNER_PORT: String(RUNNER_PORT), WORKSPACES_DIR: workspacesDir, ACCOUNTS_DIR: join(dir, "accounts"), GEMINI_API_URL: githubUrl, CLAUDE_CODE_OAUTH_TOKEN: "of-the-owner" },
+    env: { PATH: `${join(import.meta.dirname, "bin")}:${process.env.PATH}`, HOME: dir, RUNNER_TOKEN: "runner-token", RUNNER_PORT: String(RUNNER_PORT), WORKSPACES_DIR: workspacesDir, ACCOUNTS_DIR: join(dir, "accounts"), GEMINI_API_URL: githubUrl, OPENAI_API_URL: githubUrl, CLAUDE_CODE_OAUTH_TOKEN: "of-the-owner" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((r) => runner.stdout!.once("data", r));
@@ -183,7 +209,7 @@ beforeAll(async () => {
   config = {
     port: 0, publicUrl: PUBLIC, ownerLogin: "Me", secretKey: "s".repeat(32), databaseUrl: databaseUrl.href, workspacesDir,
     github: { webUrl: `file://${dir}`, apiUrl: githubUrl, app: { slug: "shared-app", clientId: "shared" } },
-    anthropicUrl: githubUrl, openaiUrl: githubUrl, geminiUrl: githubUrl,
+    anthropicUrl: githubUrl, openaiUrl: githubUrl, openaiAuthUrl: githubUrl, geminiUrl: githubUrl,
     runners: { claude: runnerUrl, codex: runnerUrl, gemini: runnerUrl }, runnerToken: "runner-token",
     pollSeconds: 60, followQuietMs: 0, includeTeams: false, webDir: "", maxReviews: 2, language: null,
     mail: { url: `smtp://127.0.0.1:${(mail.address() as AddressInfo).port}`, from: "Torii <torii@torii.test>" },
@@ -259,16 +285,84 @@ test("an old request that only became visible now is listed but not reviewed", a
   assert.deepEqual([pulls.map((p) => p.number), runs.length], [[1, 7], 0]);
 });
 
-test("Codex signs in with ChatGPT, with the address pasted from another computer", async () => {
-  const finish = (address: string) => outcome(api.engines.finishCodexLogin.mutate({ address }));
-  assert.equal(await finish("http://127.0.0.1:1455/auth/callback?state=good"), "CONFLICT", "nothing started yet");
-  await api.engines.startCodexLogin.mutate();
-  const { url } = await api.engines.startCodexLogin.mutate(); // starting over replaces the first one
-  assert.match(url, /^https:\/\/auth\.openai\.com\/oauth\/authorize\?state=good&/);
-  assert.equal(await finish("http://127.0.0.1:1455/cancel"), "CONFLICT");
-  assert.equal(await finish("http://127.0.0.1:1455/auth/callback?state=bad"), "CONFLICT");
-  assert.equal(await finish("http://127.0.0.1:1455/auth/callback?code=c&state=good"), "ok");
-  await until("Codex ready", async () => (await api.state.query()).engines.codex.ready);
+test("Torii uses the owner's ChatGPT plan, as an app of its own", async () => {
+  const finish = (address: string) => outcome(api.engines.finishChatGPT.mutate({ address }));
+  const back = (url: string, more = "&client_id=oaiapp_1") => `http://127.0.0.1:1455/auth/callback?code=c&state=${new URL(url).searchParams.get("state")}${more}`;
+  /** Goes to ChatGPT and comes back, with these claims in the ID token. */
+  const signIn = async (claims: Record<string, unknown> = {}, more?: string) => {
+    const { url } = await api.engines.startChatGPT.mutate();
+    openai.claims = { aud: "oaiapp_1", nonce: new URL(url).searchParams.get("nonce"), ...claims };
+    return { asked: new URL(url).searchParams, result: await finish(back(url, more)) };
+  };
+  const plan = async () => (await api.state.query()).chatgpt;
+
+  assert.equal(await finish("http://127.0.0.1:1455/auth/callback?code=c&state=x"), "CONFLICT", "nobody started it");
+  await api.engines.startChatGPT.mutate();
+  assert.equal(await finish("https://evil.test/other?code=c&state=x"), "CONFLICT");
+  assert.equal(await finish("http://127.0.0.1:1455/auth/callback?code=c&state=forged"), "CONFLICT");
+  for (const wrong of [{ aud: "another-app" }, { nonce: "another" }, { iss: "https://evil.test" }, { exp: 1 }]) assert.equal((await signIn(wrong)).result, "CONFLICT", JSON.stringify(wrong));
+  openai.signer = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  assert.equal((await signIn()).result, "CONFLICT", "signed by somebody else");
+  openai.signer = null;
+  openai.scope = "openid";
+  assert.equal((await signIn()).result, "CONFLICT", "without permission to use the plan");
+  openai.scope = "openid chatgpt.tokens.use.direct";
+  assert.equal((await signIn({}, "&error=access_denied")).result, "CONFLICT");
+  assert.equal(await plan(), null, "none of them is kept");
+
+  const first = await signIn();
+  assert.equal(first.result, "ok");
+  assert.deepEqual([first.asked.get("client_id"), first.asked.get("agent_name_hint")], ["dynamic_agent_client", "Torii"]);
+  const exchange = openai.asked.at(-1)!;
+  assert.deepEqual([exchange.client_id, createHash("sha256").update(exchange.code_verifier!).digest("base64url")], ["oaiapp_1", first.asked.get("code_challenge")]);
+  assert.deepEqual([await plan(), (await api.state.query()).engines.codex.ready], [{ email: "me@openai.test" }, true]);
+  const kept = await (await owner()).data.settings.get("chatgpt");
+  assert.doesNotMatch(kept!, /plan-|refresh-|oaiapp/, "encrypted");
+
+  // A review with it: Codex gets a password, the relay has the token, and the token is renewed before it ends.
+  const seen = () => JSON.parse(readFileSync(join(home, "codex-plan-run"), "utf8"));
+  const step = async (id: string) => {
+    await api.run.rerun.mutate({ id, node: "security", engine: "codex" });
+    return (await reach(id, "waiting")).nodes.find((n: any) => n.nodeId === "security")!;
+  };
+  const { id } = (await reach(await request(181), "waiting")).run;
+  assert.equal((await step(id)).status, "done");
+  assert.deepEqual([seen().status, seen().model, openai.originator], [200, "gpt-plan", "torii"]);
+  assert.doesNotMatch(JSON.stringify(seen()), /plan-\d/, "Codex never sees the token");
+  openai.lifetime = 60;
+  await signIn();
+  const before = openai.tokens;
+  openai.lifetime = 3600;
+  assert.equal((await step(id)).status, "done");
+  assert.ok(openai.tokens > before && seen().status === 200, "renewed");
+
+  openai.spent = true;
+  await step(id);
+  assert.match((await api.state.query()).engines.codex.limited!, /Torii has no usage left in your ChatGPT plan/);
+  openai.spent = false;
+
+  // Signing out ends the session at OpenAI, and the next sign-in is the same app.
+  await api.engines.leaveChatGPT.mutate();
+  assert.deepEqual([openai.revoked, await plan(), (await api.state.query()).engines.codex.ready], [[`refresh-${openai.tokens}`], null, false]);
+  const again = await signIn({}, "");
+  assert.deepEqual([again.result, again.asked.get("client_id"), again.asked.get("agent_name_hint"), again.asked.get("ext_agent_host_id")], ["ok", "oaiapp_1", null, first.asked.get("ext_agent_host_id")]);
+  assert.equal((await signIn({ sub: "user-2" }, "")).result, "CONFLICT", "another account doesn't take over this one's app");
+  assert.equal(await plan(), null);
+
+  // OpenAI says it is over: disconnected in ChatGPT.
+  openai.lifetime = 60;
+  assert.equal((await signIn()).result, "ok");
+  openai.over = true;
+  await step(id);
+  assert.equal(await plan(), null);
+  Object.assign(openai, { over: false, lifetime: 3600 });
+  await api.run.discard.mutate({ id });
+  await (await owner()).data.settings.remove("chatgpt");
+
+  // Who signed in to Codex itself, on the server, keeps it.
+  writeFileSync(join(home, "codex-account"), "");
+  (await owner()).engines.checkAgain();
+  assert.equal((await api.state.query()).engines.codex.ready, true);
 });
 
 test("a new request is reviewed, discussed and published", async () => {
@@ -788,7 +882,7 @@ test("each user has their own reviews, keys and folder, and reaches nothing of t
       api.run.get.query({ id }), api.run.cancel.mutate({ id }), api.run.discard.mutate({ id }), api.run.refresh.mutate({ id }), api.run.rerun.mutate({ id, node: "bugs", engine: "claude" }),
       api.run.approve.mutate({ id, event: "APPROVE", body: "", selected: [] }), api.run.writeMessage.mutate({ id, event: "APPROVE", body: "", selected: [] }),
       api.chat.send.mutate({ id, engine: "claude", text: "hi" }), api.chat.undo.mutate({ id, messageId: 1 }), api.run.start.mutate({ repo: "acme/app", number: 200 }),
-      api.people.invite.mutate({ login: "mallory" }), api.people.remove.mutate({ id: user.id }), api.engines.startCodexLogin.mutate(), api.engines.codexLogout.mutate(),
+      api.people.invite.mutate({ login: "mallory" }), api.people.remove.mutate({ id: user.id }), api.engines.startChatGPT.mutate(), api.engines.codexLogout.mutate(),
     ].map(outcome));
     assert.deepEqual(refused, ["NOT_FOUND", ...Array(9).fill("CONFLICT"), ...Array(4).fill("FORBIDDEN")]);
     assert.deepEqual(await api.run.logs.query({ id, node: "bugs" }), []);
@@ -838,5 +932,5 @@ test("each user has their own reviews, keys and folder, and reaches nothing of t
 
 test("the runner refuses who it can't tell, and a ChatGPT plan of anyone but the owner", async () => {
   const ask = async (path: string, account?: string) => (await fetch(config.runners.codex + path, { method: "POST", headers: { authorization: "Bearer runner-token", ...(account ? { "x-torii-account": account } : {}) } })).status;
-  assert.deepEqual([await ask("/login/codex"), await ask("/forget", "../owner"), await ask("/login/codex", "u5"), await ask("/logout/codex", "u5")], [400, 400, 403, 403]);
+  assert.deepEqual([await ask("/logout/codex"), await ask("/forget", "../owner"), await ask("/logout/codex", "u5")], [400, 400, 403]);
 });

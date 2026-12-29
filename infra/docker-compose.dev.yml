@@ -74,9 +74,7 @@ services:
   codex:
     <<: *runner
     security_opt: ["no-new-privileges:true", "seccomp=unconfined", "apparmor=unconfined"]
-    environment: { RUNNER_ENGINES: codex, RUNNER_TOKEN: development-only, REVIEW_TIMEOUT_MINUTES: "${REVIEW_TIMEOUT_MINUTES:-20}", CODEX_CALLBACK_PORT: "1456" }
-    # Where ChatGPT sends the browser after the sign-in.
-    ports: ["127.0.0.1:1455:1456"]
+    environment: { RUNNER_ENGINES: codex, RUNNER_TOKEN: development-only, REVIEW_TIMEOUT_MINUTES: "${REVIEW_TIMEOUT_MINUTES:-20}" }
     volumes:
       - ../apps/runner/src:/app/apps/runner/src:ro
       - ../packages/shared/src:/app/packages/shared/src:ro

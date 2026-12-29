@@ -58,6 +58,17 @@
       "whyNotEnforceable": "It is about what the panel asks for, not about imports."
     },
     {
+      "id": "chatgpt-app",
+      "title": "A ChatGPT plan is used by Torii as an app of its own",
+      "why": "OpenAI offers that sign-in to open-source apps, and the user sees Torii in ChatGPT and chooses how much of the plan it may use. The server keeps the sign-in encrypted, and the runner gets a token that lasts an hour.",
+      "alternatives": [
+        { "option": "The sign-in of Codex itself", "whyNot": "it spends the limits of Codex, with no way to give Torii a part" },
+        { "option": "Offer it to everyone who is invited", "whyNot": "for an app hosted by somebody else, OpenAI asks for an approval first" }
+      ],
+      "enforcement": "none",
+      "whyNotEnforceable": "It is about an agreement with OpenAI. That only the owner can do it is tested."
+    },
+    {
       "id": "one-runner-many-accounts",
       "title": "One runner for everybody, with a Linux user for each person",
       "why": "Each person has their own folder, that only their Linux user can open, so an AI talked into something by a pull request reaches only what is of who asked.",
@@ -146,7 +157,7 @@
   "env": {
     "ignore": [
       "ANTHROPIC_API_URL", "OPENAI_API_URL", "GEMINI_API_URL", "ACCOUNTS_DIR", "GITHUB_API_URL", "GITHUB_WEB_URL", "TEST_DATABASE_URL",
-      "CLAUDE_RUNNER_URL", "CODEX_RUNNER_URL", "GEMINI_RUNNER_URL", "CODEX_CALLBACK_PORT",
+      "CLAUDE_RUNNER_URL", "CODEX_RUNNER_URL", "GEMINI_RUNNER_URL", "OPENAI_AUTH_URL",
       "RUNNER_ENGINES", "RUNNER_HOST", "RUNNER_PORT", "RUNNER_TOKEN_FILE",
       "SERVER_URL", "WORKSPACES_DIR", "COMPOSE_FILE"
     ]

@@ -1,4 +1,5 @@
 import { ApiKeys } from "../engines/api-keys.ts";
+import { ChatGPT } from "../engines/chatgpt.ts";
 import { Engines } from "../engines/engines.ts";
 import { Runners } from "../engines/runners.ts";
 import type { Slots } from "../engines/slots.ts";
@@ -40,8 +41,9 @@ export class Person {
     this.notices = new Notices(settings, sendMail, config.publicUrl);
     this.flows = new Flows(settings);
     const keys = new ApiKeys(config, settings);
-    this.runners = new Runners(config, keys, user.isOwner ? "owner" : `u${user.id}`);
-    this.engines = new Engines(keys, this.runners, () => this.changed());
+    const chatgpt = new ChatGPT(config, settings);
+    this.runners = new Runners(config, keys, chatgpt, user.isOwner ? "owner" : `u${user.id}`);
+    this.engines = new Engines(keys, chatgpt, this.runners, () => this.changed());
     this.executor = new Executor({
       runs, logs, messages, follows, preferences: this.preferences, flows: this.flows, accounts: this.accounts, runners: this.runners, workspaces,
       webUrl: config.github.webUrl, slot: (work) => slots.use(user.id, work), tell: (notice) => void this.notices.tell(notice),
@@ -52,5 +54,5 @@ export class Person {
 
   /** Tells their browsers that something outside a review is different. */
   changed() { this.executor.emit("event", { type: "change", runId: null }); }
-  stop() { this.engines.stop(); this.executor.stop(); }
+  stop() { this.executor.stop(); }
 }

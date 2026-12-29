@@ -37,7 +37,7 @@ function ApiKey({ engine, state, act }: { engine: Engine; state: AppState; act: 
 }
 
 /** Only for the owner: a plan may only be used on a machine of who pays for it. */
-function ChatGPT({ ready, act }: { ready: boolean; act: Act }) {
+function ChatGPT({ state, act }: { state: AppState; act: Act }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState<string | null>(null);
   const [address, setAddress] = useState("");
@@ -47,30 +47,40 @@ function ChatGPT({ ready, act }: { ready: boolean; act: Act }) {
     const tab = window.open("about:blank", "_blank");
     void run(async () => {
       try {
-        const login = await client.engines.startCodexLogin.mutate();
+        const login = await client.engines.startChatGPT.mutate();
         setUrl(login.url);
         if (tab) { tab.opener = null; tab.location.href = login.url; }
       } catch (e) { tab?.close(); throw e; }
     });
   };
+  if (state.chatgpt) return (
+    <>
+      <p>{state.chatgpt.email ? <Trans i18nKey="settings.codex.planOf" values={{ email: state.chatgpt.email }} components={{ b: <b /> }} /> : t("settings.codex.plan")}</p>
+      <p className="soft">{t("settings.codex.planHow")}</p>
+      <div className="row">
+        <a className="button" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">{t("settings.codex.usage")}</a>
+        <button className="quiet" disabled={busy} onClick={() => void run(() => client.engines.leaveChatGPT.mutate())}>{t("settings.codex.signOut")}</button>
+      </div>
+    </>
+  );
   return (
     <>
       <p className="soft">{t("settings.codex.about")}</p>
-      {ready ? (
-        <div className="row"><button className="quiet" disabled={busy} onClick={async () => { if (await run(() => client.engines.codexLogout.mutate())) { setUrl(null); setAddress(""); } }}>{t("settings.codex.signOut")}</button></div>
-      ) : (
+      <div className="row"><button className={url ? "" : "primary"} disabled={busy} onClick={begin}>{url ? t("settings.codex.startAgain") : t("settings.codex.signIn")}</button></div>
+      {url && (
+        <form onSubmit={async (e) => { e.preventDefault(); if (await run(() => client.engines.finishChatGPT.mutate({ address: address.trim() }))) { setUrl(null); setAddress(""); } }}>
+          <p><Trans i18nKey="settings.codex.finishOn" components={{ a: <a href={url} target="_blank" rel="noreferrer" /> }} /></p>
+          <label htmlFor="address">{t("settings.codex.address")}</label>
+          <div className="row">
+            <input id="address" type="url" autoComplete="off" required value={address} placeholder="http://127.0.0.1:1455/auth/callback?code=…" onChange={(e) => setAddress(e.target.value)} />
+            <button className="primary" disabled={busy || !address.trim()}>{t("settings.codex.finish")}</button>
+          </div>
+        </form>
+      )}
+      {state.engines.codex.ready && !url && (
         <>
-          <div className="row"><button className={url ? "" : "primary"} disabled={busy} onClick={begin}>{url ? t("settings.codex.startAgain") : t("settings.codex.signIn")}</button></div>
-          {url && (
-            <form onSubmit={(e) => { e.preventDefault(); void run(() => client.engines.finishCodexLogin.mutate({ address: address.trim() })); }}>
-              <p><Trans i18nKey="settings.codex.finishOn" components={{ a: <a href={url} target="_blank" rel="noreferrer" /> }} /></p>
-              <label htmlFor="address">{t("settings.codex.address")}</label>
-              <div className="row">
-                <input id="address" type="url" required value={address} placeholder="http://127.0.0.1:1455/auth/callback?code=…" onChange={(e) => setAddress(e.target.value)} />
-                <button disabled={busy || !address.trim()}>{t("settings.codex.finish")}</button>
-              </div>
-            </form>
-          )}
+          <p>{t("settings.codex.own")}</p>
+          <div className="row"><button className="quiet" disabled={busy} onClick={() => void run(() => client.engines.codexLogout.mutate())}>{t("settings.codex.ownSignOut")}</button></div>
         </>
       )}
     </>
@@ -111,7 +121,7 @@ export function Engines({ state, act }: { state: AppState; act: Act }) {
         {isOwner && <ClaudeSubscription saved={!!state.keys.claude} />}
       </EngineSection>
       <EngineSection engine="codex" state={state}>
-        {isOwner && !state.keys.codex && <ChatGPT ready={state.engines.codex.ready} act={act} />}
+        {isOwner && !state.keys.codex && <ChatGPT state={state} act={act} />}
         <ApiKey engine="codex" state={state} act={act} />
       </EngineSection>
       <EngineSection engine="gemini" state={state}>

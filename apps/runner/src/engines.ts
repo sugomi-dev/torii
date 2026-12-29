@@ -11,6 +11,8 @@ export interface Command {
   parse: (event: any, log: Log) => { output: unknown; usage: Usage } | { error: string; limited?: boolean } | null;
 }
 
+export const RELAY_PASSWORD = "TORII_RELAY_PASSWORD";
+
 /**
  * Read, search, nothing else. `--restricted` keeps the file tools inside the working directory and
  * `--safe-mode` ignores any CLAUDE.md, hook or plugin the pull request brings along.
@@ -55,7 +57,7 @@ function claude(schema: unknown, _schemaPath: string, model?: string): Command {
  * Codex reads through shell commands, and its stock read-only sandbox lets them read the whole
  * disk, its own credentials included. This profile leaves only the workspace and system basics.
  */
-function codex(_schema: unknown, schemaPath: string, model?: string): Command {
+function codex(_schema: unknown, schemaPath: string, model?: string, relayUrl?: string): Command {
   let last = "";
   return {
     bin: "codex",
@@ -63,6 +65,8 @@ function codex(_schema: unknown, schemaPath: string, model?: string): Command {
       "-c", 'default_permissions="torii"',
       "-c", 'permissions.torii.filesystem={":minimal"="read",":project_roots"={"."="read"}}',
       "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0",
+      // With a ChatGPT plan, where the key is a password for the relay.
+      ...(relayUrl ? ["-c", 'model_provider="chatgpt_plan"', "-c", `model_providers.chatgpt_plan={name="ChatGPT plan",base_url="${relayUrl}/v1",env_key="${RELAY_PASSWORD}",wire_api="responses",requires_openai_auth=false,supports_websockets=false}`] : []),
       "--output-schema", schemaPath, ...(model ? ["-m", model] : []), "-"],
     parse(event, log) {
       const item = event.item;
@@ -124,6 +128,6 @@ function gemini(schema: unknown, _schemaPath: string, model?: string): Command {
 /** What the CLIs say when the account ran out: a plan's limit, or an API key without credits. */
 const OUT_OF_USAGE = /usage limit|(hit|reached) your .{0,30}limit|credit balance is too low|exceeded your current quota/i;
 
-export const COMMANDS: Record<Engine, typeof claude> = { claude, codex, gemini };
+export const COMMANDS: Record<Engine, typeof codex> = { claude, codex, gemini };
 /** Gemini is not here: it only works with a key. */
 export const STATUS: Record<Exclude<Engine, "gemini">, string[]> = { claude: ["auth", "status"], codex: ["login", "status"] };
