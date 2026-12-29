@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { ENGINE_NAME } from "@torii/shared";
+import { ENGINES, ENGINE_NAME } from "@torii/shared";
 import type { ChatMessage, Engine, Finding, FlowNode, LogLine, Pull, ReviewEvent, Run } from "@torii/shared";
 import type { Accounts } from "./accounts.ts";
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
-import { mergeFindings, nextId, normalize, toReview } from "./findings.ts";
-import { DEFAULT_FLOW } from "./flow.ts";
+import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
+import { flowWith } from "./flow.ts";
 import { GitHubError } from "./github.ts";
 import { CHAT_SCHEMA, REVIEW_SCHEMA, chatPrompt, reviewPrompt } from "./prompts.ts";
 import { Refused, type Runners } from "./runner-client.ts";
@@ -57,7 +57,14 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
 
   async start(pull: Pull): Promise<string> {
     const id = randomUUID();
-    if (!(await this.#d.store.createRun(id, pull, DEFAULT_FLOW))) throw new Refused("This pull request already has a review in progress.");
+    const { store, runners } = this.#d;
+    const flow = flowWith(await store.reviewers());
+    // A step whose AI is not connected goes to one that is, instead of failing.
+    const ready = (await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? [e] : [])))).flat();
+    const moved = flow.nodes.filter((n) => n.engine && ready.length && !ready.includes(n.engine))
+      .map((n) => { const from = n.engine!; n.engine = ready[0]!; return { node: n, from }; });
+    if (!(await store.createRun(id, pull, flow))) throw new Refused("This pull request already has a review in progress.");
+    for (const { node, from } of moved) this.#log(id, node.id, "warn", `${ENGINE_NAME[from]} is not connected, so ${ENGINE_NAME[node.engine!]} does this step.`);
     await this.#locked(id, () => this.#tick(id));
     return id;
   }
@@ -110,12 +117,53 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       if (decision.event !== "COMMENT" && (await this.isOwn(run))) throw new Refused("GitHub only allows comments on your own pull request.");
       const chosen = findings.filter((f) => decision.selected.includes(f.id));
       if (decision.event !== "APPROVE" && !chosen.length && !decision.body.trim()) throw new Refused("Write a message or select a finding.");
-      this.#chats.get(runId)?.abort();
+      if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
       await this.#d.store.setNode(runId, node.id, "done", { output: { findings, decision } });
       await this.#d.store.setRun(runId, "running");
       await this.#tick(runId);
     });
   }
+
+  /**
+   * Runs one reviewer again, with the same AI or another. Its findings are replaced; those of the others stay as the user left them,
+   * discussion included. What to keep waits in the merge node, so it survives a restart.
+   */
+  rerun(runId: string, nodeId: string, engine: Engine) {
+    const { store } = this.#d;
+    return this.#locked(runId, async () => {
+      const run = await this.#openRun(runId);
+      const states = await store.nodes(runId);
+      const stateOf = (id: string) => states.find((s) => s.nodeId === id)!;
+      const next = (id: string) => run.flow.edges.filter((e) => e.from === id).map((e) => this.#nodeOf(run, e.to));
+      const node = run.flow.nodes.find((n) => n.id === nodeId);
+      if (node?.type !== "review") throw new Refused("Only a reviewer can run again.");
+      if (!["done", "failed"].includes(stateOf(nodeId).status)) throw new Refused("This step is not finished yet.");
+      if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
+
+      for (const merge of next(nodeId)) {
+        const { status, output } = stateOf(merge.id);
+        if (status === "pending") {
+          // Another reviewer is still working. If that is a second attempt too, remember both.
+          if (output?.again) await store.setNode(runId, merge.id, "pending", { output: { ...output, again: [...new Set([...output.again, nodeId])] } });
+          continue;
+        }
+        const approval = next(merge.id)[0]!;
+        const decision = stateOf(approval.id);
+        if (status !== "done" || decision.status !== "waiting") throw new Refused("This review is not waiting for you.");
+        const { findings } = decision.output;
+        await store.setNode(runId, merge.id, "pending", { output: { again: [nodeId], findings } });
+        await store.setNode(runId, approval.id, "pending", { output: { findings } });
+      }
+      await store.setNode(runId, nodeId, "pending", { output: null });
+      await store.setFlow(runId, { ...run.flow, nodes: run.flow.nodes.map((n) => (n.id !== nodeId || n.engine === engine ? n : { ...n, engine, model: undefined })) });
+      this.#log(runId, nodeId, "info", `Running again with ${ENGINE_NAME[engine]}`);
+      await store.setRun(runId, "running");
+      await this.#tick(runId);
+    });
+  }
+
+  /** The choice in the settings, then REVIEW_LANGUAGE. "" is the language of the pull request. */
+  async language(): Promise<string> { return (await this.#d.store.setting("language")) ?? this.#d.config.language ?? ""; }
 
   async isOwn(run: Run) { return run.pull.author.toLowerCase() === (await this.#d.accounts.login())?.toLowerCase(); }
 
@@ -135,42 +183,47 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   }
 
   async #answer(a: { run: Run; node: FlowNode; findings: Finding[]; history: ChatMessage[]; engine: Engine; id: number; abort: AbortController }) {
-    const { store, runners, config } = this.#d;
+    const { store, runners, workspaces } = this.#d;
+    const runId = a.run.id;
+    let result: { output: any } | { failure: unknown };
     try {
-      const { output } = await runners.run(
-        { engine: a.engine, runId: a.run.id, prompt: chatPrompt(a.run.pull, a.findings, a.history, config.language), schema: CHAT_SCHEMA },
-        (kind, line) => this.#log(a.run.id, a.node.id, kind, line), a.abort.signal);
-      const proposals = (Array.isArray(output?.changes) ? output.changes : [])
-        .filter((c: any) => (c.action === "add" ? c.finding : a.findings.some((f) => f.id === c.findingId) && (c.action === "remove" || c.finding)))
-        .map((c: any) => ({
-          id: randomUUID(), action: c.action, findingId: c.action === "add" ? null : c.findingId,
-          finding: c.action === "remove" ? null : c.finding, state: "open" as const,
-        }));
-      await store.setMessage({ id: a.id, text: String(output?.reply ?? ""), status: "done", proposals });
-    } catch (e) {
-      if (!this.#stopped) {
-        await store.setMessage({ id: a.id, text: a.abort.signal.aborted ? "Stopped." : messageOf(e), status: "failed", proposals: [] })
-          .catch((error) => console.error("Could not save a chat failure:", error));
-      }
-    } finally {
-      this.#chats.delete(a.run.id);
-      this.emit("event", { type: "change", runId: a.run.id });
-    }
+      result = await runners.run(
+        { engine: a.engine, runId, prompt: chatPrompt(a.run.pull, a.findings, a.history, await this.language()), schema: CHAT_SCHEMA },
+        (kind, line) => this.#log(runId, a.node.id, kind, line), a.abort.signal);
+    } catch (failure) { result = { failure }; }
+
+    await this.#locked(runId, async () => {
+      try {
+        if ("failure" in result) throw result.failure;
+        a.abort.signal.throwIfAborted();
+        const { output } = result;
+        const { node, findings } = await this.#waiting(runId);
+        const used = (await store.messages(runId)).flatMap((m) => m.changes.flatMap((c) => c.before ?? c.after ?? []));
+        const next = applyChanges(findings, output?.changes, `${ENGINE_NAME[a.engine]} in discussion`, await workspaces.diff(runId), used);
+        if (next.changes.length) await store.setNode(runId, node.id, "waiting", { output: { findings: next.findings } });
+        await store.setMessage({ id: a.id, text: String(output?.reply ?? ""), status: "done", changes: next.changes });
+      } catch (e) {
+        if (!this.#stopped) await store.setMessage({ id: a.id, text: a.abort.signal.aborted ? "Stopped." : messageOf(e), status: "failed", changes: [] });
+      } finally { this.#chats.delete(runId); }
+    }).catch((error) => console.error("Could not save an answer:", error));
+    this.emit("event", { type: "change", runId });
   }
 
   stopChat(runId: string) { this.#chats.get(runId)?.abort(); }
 
-  settleProposal(runId: string, messageId: number, proposalId: string, accept: boolean) {
-    const { store, workspaces } = this.#d;
+  /** Undoes one change of an answer, or all of them. */
+  undo(runId: string, messageId: number, changeId?: string) {
+    const { store } = this.#d;
     return this.#locked(runId, async () => {
       const { node, findings } = await this.#waiting(runId);
+      if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
       const message = (await store.messages(runId)).find((m) => m.id === messageId);
-      const proposal = message?.proposals.find((p) => p.id === proposalId);
-      if (!message || proposal?.state !== "open") throw new Refused("This suggestion was already settled.");
-      if (accept) await store.setNode(runId, node.id, "waiting", { output: { findings: apply(findings, proposal, message, await workspaces.diff(runId)) } });
-      proposal.state = accept ? "applied" : "dismissed";
+      const changes = message?.changes.filter((c) => !c.undone && (!changeId || c.id === changeId)) ?? [];
+      if (!message || !changes.length) throw new Refused("This change was already undone.");
+      await store.setNode(runId, node.id, "waiting", { output: { findings: undoChanges(findings, changes) } });
+      for (const c of changes) c.undone = true;
       await store.setMessage(message);
-      this.emit("event", { type: "change", runId: runId });
+      this.emit("event", { type: "change", runId });
     });
   }
 
@@ -295,16 +348,20 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         return this.#slots.use(async () => {
           signal.throwIfAborted();
           const { output, usage } = await runners.run(
-            { engine: node.engine!, runId: run.id, prompt: reviewPrompt(run.pull, node.prompt!, config.language), schema: REVIEW_SCHEMA, model: node.model },
+            { engine: node.engine!, runId: run.id, prompt: reviewPrompt(run.pull, node.prompt!, await this.language()), schema: REVIEW_SCHEMA, model: node.model },
             (kind, text) => this.#log(run.id, node.id, kind, text), signal);
           if (!Array.isArray(output?.findings)) throw new Error("The reviewer's answer has no list of findings.");
           return { summary: String(output.summary ?? ""), findings: output.findings, usage };
         });
       case "merge": {
         const diff = await workspaces.diff(run.id);
-        const done = inputs.filter((i) => i.state.status === "done");
+        // On a second attempt, only the reviewers that ran again and finished have something new.
+        const before: { again: string[]; findings: Finding[] } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
+        const done = inputs.filter((i) => i.state.status === "done" && (!before?.again || before.again.includes(i.node.id)));
+        const seen = before?.again ? before.findings : [];
+        const kept = done.reduce((list, i) => list.flatMap((f) => withoutSource(f, i.node.label) ?? []), seen);
         const findings = mergeFindings(done.flatMap(({ node: from, state }) =>
-          state.output.findings.map((f: unknown) => normalize(f, from.label, diff))));
+          state.output.findings.map((f: unknown) => normalize(f, from.label, diff))), kept, seen);
         return { findings, missing: inputs.filter((i) => i.state.status !== "done").map((i) => i.node.label) };
       }
       case "approval":
@@ -318,11 +375,4 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       }
     }
   }
-}
-
-function apply(findings: Finding[], p: ChatMessage["proposals"][number], message: ChatMessage, diff: Parameters<typeof normalize>[2]): Finding[] {
-  if (p.action === "add") return [...findings, { ...normalize(p.finding, `${ENGINE_NAME[message.engine]} in discussion`, diff), id: nextId(findings) }];
-  if (!findings.some((f) => f.id === p.findingId)) throw new Refused("That finding is no longer in the list.");
-  if (p.action === "remove") return findings.filter((f) => f.id !== p.findingId);
-  return findings.map((f) => (f.id === p.findingId ? { ...normalize(p.finding, f.source, diff), id: f.id } : f));
 }

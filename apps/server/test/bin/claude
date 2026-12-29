@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Stands in for Claude Code: same output format, scripted answers.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+writeFileSync(`${process.env.HOME}/claude-key-${process.argv[2] === "auth" ? "status" : "run"}`, process.env.ANTHROPIC_API_KEY ?? "");
 if (process.argv[2] === "auth") process.exit(0);
 const prompt = readFileSync(0, "utf8");
+const language = /^Write in (.*)\.$/m.exec(prompt)?.[1];
+if (language) writeFileSync(`${process.env.HOME}/claude-language`, language);
 const out = (e) => console.log(JSON.stringify(e));
 if (process.env.RUNNER_TOKEN || process.env.GITHUB_CLIENT_SECRET) out({ type: "result", is_error: true, result: "secrets leaked into the CLI" });
 else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }

@@ -1,0 +1,72 @@
+{
+  "status": { "pending": "Não começou", "running": "Rodando", "waiting": "Esperando você", "done": "Concluído", "failed": "Falhou", "skipped": "Pulado", "discarded": "Descartada", "cancelled": "Cancelada" },
+  "severity": { "critical": "crítica", "high": "alta", "medium": "média", "low": "baixa" },
+  "common": {
+    "loading": "Carregando…", "openSettings": "Abrir configurações", "openOnGitHub": "Abrir a review no GitHub", "by": "por {{author}}",
+    "notConnected": "{{name}} (não conectado)", "cantReview_one": "{{names}} ainda não pode revisar.", "cantReview_other": "{{names}} ainda não podem revisar.", "noRepository": "O Torii ainda não enxerga nenhum repositório."
+  },
+  "welcome": {
+    "intro": "As PRs que pedem a sua review passam por uma aqui primeiro. Você decide o que vai para o GitHub.",
+    "create": "Primeiro, crie um GitHub App só seu. Entre no GitHub como <b>{{owner}}</b> e confirme. Ele só pode:",
+    "canReview": "ler PRs e publicar reviews", "canRead": "ler o código, nunca alterar", "choose": "Você escolhe os repositórios que ele alcança.",
+    "createButton": "Criar o GitHub App", "signIn": "Entrar com o GitHub",
+    "errors": { "owner": "Esse usuário do GitHub não é o dono deste Torii.", "signin": "O login não foi concluído. Tente de novo.", "app": "O GitHub não concluiu a criação do app. Tente de novo." }
+  },
+  "home": {
+    "title": "Reviews", "homeLink": "Torii, todas as reviews", "all": "Todas as reviews", "checked": "GitHub verificado {{when}}", "checking": "Verificando o GitHub…", "checkNow": "Verificar agora",
+    "requested": "Pedidas", "requestedEmpty": "Novos pedidos começam uma review sozinhos.", "review": "Revisar", "starting": "Começando…",
+    "running": "Revisando", "runningEmpty": "Nada rodando.", "workingOn": "Trabalhando em: {{steps}}",
+    "waiting": "Esperando você", "waitingEmpty": "Nada precisa da sua decisão.",
+    "finished": "Finalizadas", "finishedEmpty": "Nenhuma ainda.", "showMore": "Mostrar mais {{n}}", "noFindings": "Nenhum ponto",
+    "failed_one": "{{steps}} falhou", "failed_other": "{{steps}} falharam"
+  },
+  "run": {
+    "cancel": "Cancelar review", "again": "Revisar de novo", "close": "Fechar", "closeHint": "Volta para todas as reviews. Nada se perde.",
+    "files_one": "{{count}} arquivo", "files_other": "{{count}} arquivos", "findings_one": "{{count}} ponto", "findings_other": "{{count}} pontos", "onGitHub": "No GitHub"
+  },
+  "step": {
+    "runAgain": "Rodar de novo", "with": "com", "replaces": "Troca só o que a etapa {{step}} encontrou. Os outros pontos e a conversa ficam.",
+    "noAI": "Nenhuma IA está conectada.", "tokens": "{{n}} tokens", "instructions": "Instruções", "log": "Log"
+  },
+  "finding": { "by": "Encontrado por: {{source}}", "notInline": "Vai no texto da review, porque a linha não está no diff.", "include": "Incluir: {{title}}", "changed": "mudou agora" },
+  "decision": {
+    "title": "Pontos encontrados", "notPosted": "Nada foi publicado.", "incomplete_one": "Incompleta: {{steps}} falhou.", "incomplete_other": "Incompleta: {{steps}} falharam.",
+    "seeWhy": "Ver o motivo", "seeWhyOrRun": "Ver o motivo ou rodar de novo", "runningAgain": "Rodando de novo: {{steps}}. Você decide quando terminar.",
+    "nothing": "Os revisores não encontraram nada a apontar.", "nothingPartial": "Os revisores que terminaram não encontraram nada a apontar.",
+    "message": "Mensagem (opcional se houver pontos)", "reviewAs": "Tipo de review", "own": "Esta PR é sua, então o GitHub só permite comentar.",
+    "event": { "REQUEST_CHANGES": "Pedir alterações", "COMMENT": "Comentar", "APPROVE": "Aprovar" },
+    "publish": { "REQUEST_CHANGES": "Pedir alterações no GitHub", "COMMENT": "Comentar no GitHub", "APPROVE": "Aprovar no GitHub" },
+    "publishWith": "{{action}} com {{n}}", "editing": "A IA está mexendo na lista. Você pode publicar quando ela responder.", "discard": "Descartar review", "chose": "Você escolheu: {{event}}. Pontos incluídos: {{n}} de {{total}}."
+  },
+  "chat": {
+    "title": "Conversa", "hint": "Pergunte sobre os pontos ou peça para adicionar, remover, traduzir, reescrever ou mudar a criticidade. A lista muda na hora, e é ela que será publicada.", "none": "Não houve conversa.",
+    "you": "Você", "thinking": "Lendo o código…", "message": "Mensagem", "placeholder": "Traduza os pontos para inglês e deixe o f3 como baixa", "who": "Quem responde", "stop": "Parar", "send": "Enviar",
+    "action": { "add": "Adicionou", "update": "Mudou", "remove": "Removeu" },
+    "before": "Como era", "undo": "Desfazer", "undoLabel": "Desfazer: {{title}}", "undoAll": "Desfazer tudo", "undone": "Desfeito"
+  },
+  "settings": {
+    "title": "Configurações", "back": "Voltar para as reviews",
+    "github": {
+      "signedInAs": "Conectado como {{login}}", "about": "O Torii só alcança as contas abaixo. As reviews saem no seu nome, e só quando você publica.",
+      "none": "Nenhum repositório ainda. Escolha quais o Torii pode alcançar. Em uma organização, um dos donos pode precisar aprovar.",
+      "suspended": "suspenso", "allRepositories": "todos os repositórios", "chosenRepositories": "repositórios escolhidos", "change": "Mudar", "changeLabel": "Mudar o acesso a {{account}}",
+      "add": "Adicionar conta ou organização", "choose": "Escolher repositórios", "app": "Configurações do app no GitHub", "signOut": "Sair neste navegador",
+      "permission": { "pull_requests": "PRs", "contents": "Código", "metadata": "Dados do repositório" },
+      "access": { "read": "só leitura", "write": "leitura e escrita", "admin": "controle total" }
+    },
+    "claude": {
+      "usingKey": "Usando uma chave de API", "saved": "Chave de API terminada em <code>{{hint}}</code>. A Anthropic cobra pelo uso.", "remove": "Remover a chave",
+      "enter": "Chave de API do <a>Claude Console</a>. A Anthropic cobra pelo uso.", "checking": "Verificando…", "save": "Salvar chave", "subscription": "Usar uma assinatura do Claude",
+      "subscriptionHow": "A Anthropic não permite que outras ferramentas ofereçam o login do Claude, por isso aqui não há um botão. Entre direto no Claude Code, no servidor:", "thenRemove": "Depois, remova a chave acima, porque ela tem prioridade."
+    },
+    "codex": {
+      "about": "Usa a sua conta do ChatGPT.", "signOut": "Sair do ChatGPT", "signIn": "Entrar com o ChatGPT", "startAgain": "Começar de novo",
+      "finishOn": "Termine na <a>página do ChatGPT</a>. Esta tela se atualiza sozinha.", "address": "Terminou em uma página que não carrega? Copie o endereço dela e cole aqui:", "finish": "Concluir"
+    },
+    "reviewers": { "title": "Quem revisa", "about": "Vale para novas reviews. Se o escolhido não estiver conectado, o outro faz a etapa.", "label": "Quem revisa: {{step}}" },
+    "language": {
+      "title": "Idioma", "panel": "Este painel", "reviews": "Reviews", "samePull": "O mesmo da PR",
+      "about": "O idioma das reviews é o que vai para o GitHub, a partir da próxima etapa que rodar. Na conversa, a IA responde no idioma em que você escreve."
+    }
+  }
+}

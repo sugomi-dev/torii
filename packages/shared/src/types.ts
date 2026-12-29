@@ -70,13 +70,15 @@ export interface Run {
 
 export type ReviewEvent = "COMMENT" | "REQUEST_CHANGES" | "APPROVE";
 
-/** A change to the findings suggested by the AI. Nothing happens until the user applies it. */
-export interface Proposal {
+/** A change the AI made to the findings during the discussion. The user can undo it. */
+export interface Change {
   id: string;
   action: "add" | "update" | "remove";
-  findingId: string | null;
-  finding: Pick<Finding, "path" | "line" | "severity" | "title" | "body"> | null;
-  state: "open" | "applied" | "dismissed";
+  findingId: string;
+  /** The finding before and after. `before` is null when added, `after` when removed. */
+  before: Finding | null;
+  after: Finding | null;
+  undone: boolean;
 }
 
 export interface ChatMessage {
@@ -85,7 +87,7 @@ export interface ChatMessage {
   engine: Engine;
   text: string;
   status: "running" | "done" | "failed";
-  proposals: Proposal[];
+  changes: Change[];
   createdAt: number;
 }
 
@@ -110,3 +112,10 @@ export interface Usage {
   outputTokens: number;
   costUsd: number | null;
 }
+
+/** What the reviews can be written in, by the name the prompts use. "" is the language of the pull request. */
+export const LANGUAGES = {
+  "": "Same as the pull request", "Brazilian Portuguese": "Português (Brasil)", English: "English", Spanish: "Español",
+  French: "Français", German: "Deutsch", Japanese: "日本語",
+} as const;
+export type Language = keyof typeof LANGUAGES;

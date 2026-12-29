@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import type { ChatMessage, Flow, LogLine, NodeState, NodeStatus, Pull, Run, RunStatus } from "@torii/shared";
+import type { Engine, ChatMessage, Flow, LogLine, NodeState, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
 
 /** Applied in order, once each. Never edit one that was released: add another. */
 const MIGRATIONS = [`
@@ -30,6 +30,8 @@ CREATE TABLE messages (
   proposals jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX messages_by_run ON messages (run_id, id);
+`, `
+ALTER TABLE messages DROP COLUMN proposals, ADD COLUMN changes jsonb NOT NULL DEFAULT '[]';
 `];
 
 export type InboxPull = Pick<Pull, "repo" | "number" | "title" | "author" | "url">;
@@ -43,7 +45,7 @@ const toNode = (r: Row): NodeState => ({
   nodeId: r.node_id, status: r.status, startedAt: ms(r.started_at), finishedAt: ms(r.finished_at), output: r.output, error: r.error,
 });
 const toMessage = (r: Row): ChatMessage => ({
-  id: r.id, role: r.role, engine: r.engine, text: r.text, status: r.status, proposals: r.proposals, createdAt: r.created_at.getTime(),
+  id: r.id, role: r.role, engine: r.engine, text: r.text, status: r.status, changes: r.changes, createdAt: r.created_at.getTime(),
 });
 const toLog = (r: Row): LogLine => ({ id: Number(r.id), runId: r.run_id, nodeId: r.node_id, at: r.at.getTime(), kind: r.kind, text: r.text });
 
@@ -73,6 +75,7 @@ export class Store {
     await this.#sql`INSERT INTO settings VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
   }
 
+  async removeSetting(key: string) { await this.#sql`DELETE FROM settings WHERE key = ${key}`; }
   /** Keeps the value that is already there, if any. */
   async addSetting(key: string, value: string) { await this.#sql`INSERT INTO settings VALUES (${key}, ${value}) ON CONFLICT (key) DO NOTHING`; }
 
@@ -112,7 +115,24 @@ export class Store {
     await this.#sql`UPDATE runs SET status = ${status}, finished_at = ${ended ? new Date() : null} WHERE id = ${id}`;
   }
 
+  async setFlow(id: string, flow: Flow) { await this.#sql`UPDATE runs SET flow = ${this.#sql.json(cleanAll(flow))} WHERE id = ${id}`; }
+
+  /** Who the user chose for each reviewing step, by node id. Steps without a choice keep the flow's own. */
+  async reviewers(): Promise<Record<string, Engine>> { return JSON.parse((await this.setting("reviewers")) ?? "{}"); }
+  async setReviewer(nodeId: string, engine: Engine) {
+    const choice = JSON.stringify({ [nodeId]: engine });
+    await this.#sql`INSERT INTO settings VALUES ('reviewers', ${choice})
+      ON CONFLICT (key) DO UPDATE SET value = (settings.value::jsonb || excluded.value::jsonb)::text`;
+  }
+
   async nodes(runId: string): Promise<NodeState[]> { return (await this.#sql`SELECT * FROM node_states WHERE run_id = ${runId}`).map(toNode); }
+  /** What a list of runs shows of each: the status of every step, and how serious the findings are. */
+  async overview(runIds: string[]): Promise<Map<string, { statuses: Record<string, NodeStatus>; severities: Severity[] }>> {
+    const rows = await this.#sql`SELECT run_id, jsonb_object_agg(node_id, status) AS statuses,
+      max(jsonb_path_query_array(output, '$.findings[*].severity')::text) FILTER (WHERE output ? 'findings' AND node_id = 'approval') AS severities
+      FROM node_states WHERE run_id = ANY(${runIds}::uuid[]) GROUP BY run_id`;
+    return new Map(rows.map((r) => [r.run_id, { statuses: r.statuses, severities: JSON.parse(r.severities ?? "[]") }]));
+  }
   async setNode(runId: string, nodeId: string, status: NodeStatus, patch: { output?: unknown; error?: string } = {}) {
     const sql = this.#sql;
     const now = new Date();
@@ -142,7 +162,7 @@ export class Store {
       VALUES (${runId}, ${m.role}, ${m.engine}, ${clean(m.text)}, ${m.status}) RETURNING id`;
     return r!.id;
   }
-  async setMessage(m: Pick<ChatMessage, "id" | "text" | "status" | "proposals">) {
-    await this.#sql`UPDATE messages SET text = ${clean(m.text)}, status = ${m.status}, proposals = ${this.#sql.json(cleanAll(m.proposals))} WHERE id = ${m.id}`;
+  async setMessage(m: Pick<ChatMessage, "id" | "text" | "status" | "changes">) {
+    await this.#sql`UPDATE messages SET text = ${clean(m.text)}, status = ${m.status}, changes = ${this.#sql.json(cleanAll(m.changes))} WHERE id = ${m.id}`;
   }
 }

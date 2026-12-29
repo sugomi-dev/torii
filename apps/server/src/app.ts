@@ -6,6 +6,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { sameSecret } from "@torii/shared/same-secret";
 import { Accounts } from "./accounts.ts";
+import { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
 import { Store } from "./db.ts";
 import { Executor } from "./executor.ts";
@@ -21,14 +22,15 @@ export async function createApp(config: Config) {
   mkdirSync(config.workspacesDir, { recursive: true });
   const store = new Store(config.databaseUrl);
   await store.migrate();
-  const runners = new Runners(config);
+  const claudeKey = new ClaudeKey(config, store);
+  const runners = new Runners(config, claudeKey);
 
   const accounts = new Accounts(config, store);
   const executor = new Executor({ config, store, runners, workspaces: new Workspaces(config.workspacesDir), accounts });
   executor.setMaxListeners(0);
   const poller = new Poller(store, executor, accounts, config.includeTeams);
 
-  const router = createRouter({ config, store, executor, poller, runners, accounts });
+  const router = createRouter({ config, store, executor, poller, runners, accounts, claudeKey });
 
   const app = new Hono();
   const secure = config.publicUrl.startsWith("https:");

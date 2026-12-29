@@ -10,7 +10,7 @@ export class GitHubError extends Error {
   }
 }
 
-export interface Installation { appSlug: string; account: string; all: boolean; url: string; suspended: boolean }
+export interface Installation { appSlug: string; account: string; all: boolean; url: string; suspended: boolean; permissions: Record<string, string> }
 
 export interface ReviewRequest {
   commit_id: string;
@@ -53,7 +53,7 @@ export class GitHub {
   async installations(): Promise<Installation[]> {
     const { installations } = await this.#request("/user/installations?per_page=100");
     return installations.map((i: any) => ({
-      appSlug: i.app_slug, account: i.account.login ?? i.account.slug, all: i.repository_selection === "all", url: i.html_url, suspended: !!i.suspended_at,
+      appSlug: i.app_slug, account: i.account.login ?? i.account.slug, all: i.repository_selection === "all", url: i.html_url, suspended: !!i.suspended_at, permissions: i.permissions,
     }));
   }
 

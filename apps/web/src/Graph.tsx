@@ -1,12 +1,11 @@
+import type { TFunction } from "i18next";
 import { Background, Handle, type Node, type NodeProps, Position, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useState } from "react";
 import { ENGINE_NAME, type FlowNode, type NodeState } from "@torii/shared";
 import type { RunDetail } from "./api.ts";
+import { tr } from "./i18n.ts";
 
-export const STATUS_TEXT: Record<string, string> = {
-  pending: "Not started", running: "Running", waiting: "Waiting for you", done: "Done", failed: "Failed",
-  skipped: "Skipped", discarded: "Discarded", cancelled: "Cancelled",
-};
 /** Also in style.css. Fixed, so the graph can be fitted before anything is measured. */
 const SIZE = { width: 190, height: 88 };
 
@@ -25,28 +24,28 @@ function useNow(active: boolean) {
   return active ? Math.max(now, Date.now()) : now;
 }
 
-function result(node: FlowNode, state: NodeState): string | null {
+function result(t: TFunction, node: FlowNode, state: NodeState): string | null {
   const o = state.output;
   if (!o || state.status === "pending" || state.status === "skipped") return null;
-  if (node.type === "checkout") return `${o.files} files  +${o.additions} -${o.deletions}`;
-  if (node.type === "publish") return "On GitHub";
-  const n = o.findings?.length ?? 0;
-  return `${n} ${n === 1 ? "finding" : "findings"}`;
+  if (node.type === "checkout") return `${t("run.files", { count: o.files })}  +${o.additions} -${o.deletions}`;
+  if (node.type === "publish") return t("run.onGitHub");
+  return t("run.findings", { count: o.findings?.length ?? 0 });
 }
 
 type StepNode = Node<{ node: FlowNode; state: NodeState }, "step">;
 
 function Step({ data: { node, state }, selected }: NodeProps<StepNode>) {
+  const { t } = useTranslation();
   const running = state.status === "running";
   const now = useNow(running);
-  const info = result(node, state);
+  const info = result(t, node, state);
   return (
     <div className={`step ${state.status} ${selected ? "selected" : ""}`}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <strong>{node.label}</strong>
+      <strong>{tr(node.label)}</strong>
       <span className="step-status">
         <i className={`dot ${state.status}`} />
-        {STATUS_TEXT[state.status]}
+        {t(`status.${state.status}`)}
         {state.startedAt && node.type !== "approval" ? ` ${duration(state.startedAt, state.finishedAt ?? now)}` : ""}
       </span>
       <span className="soft">{info ?? (node.engine ? ENGINE_NAME[node.engine] : "\u00a0")}</span>
@@ -69,7 +68,7 @@ function Canvas({ detail, selected, onSelect }: { detail: RunDetail; selected: s
 
   const nodes = useMemo<StepNode[]>(() => run.flow.nodes.map((node) => ({
     id: node.id, type: "step", ...SIZE, measured: SIZE, position: node.position, selected: node.id === selected,
-    data: { node, state: states.find((s) => s.nodeId === node.id)! }, ariaLabel: node.label,
+    data: { node, state: states.find((s) => s.nodeId === node.id)! }, ariaLabel: tr(node.label),
   })), [run.flow, states, selected]);
   const edges = useMemo(() => run.flow.edges.map((e) => {
     const [from, to] = [e.from, e.to].map((id) => states.find((s) => s.nodeId === id)!.status);

@@ -1,41 +1,76 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
-import { type ChatMessage, ENGINES, ENGINE_NAME, type Engine, type Finding, type Proposal, type ReviewEvent } from "@torii/shared";
+import { type ChatMessage, ENGINES, ENGINE_NAME, type Engine, type Finding, type ReviewEvent } from "@torii/shared";
 import { type AppState, type RunDetail, client } from "./api.ts";
+import { steps, tr } from "./i18n.ts";
 
-export function FindingView({ f, children }: { f: Pick<Finding, "path" | "line" | "severity" | "title" | "body"> & Partial<Finding>; children?: React.ReactNode }) {
+export function FindingView({ f, changed }: { f: Pick<Finding, "path" | "line" | "severity" | "title" | "body"> & Partial<Finding>; changed?: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="finding">
       <div className="finding-head">
-        <span className={`severity ${f.severity}`}>{f.severity}</span>
+        <span className={`severity ${f.severity}`}>{t(`severity.${f.severity}`)}</span>
+        {f.id && <span className="soft small">{f.id}</span>}
         <strong>{f.title}</strong>
+        {changed && <span className="changed small">{t("finding.changed")}</span>}
       </div>
       {f.path && <code>{f.path}{f.line ? `:${f.line}` : ""}</code>}
       <p>{f.body}</p>
-      {f.source && <p className="soft small">Found by {f.source}{f.inline === false ? ". Goes in the review's text, because the line is not in the diff." : ""}</p>}
-      {children}
+      {f.source && <p className="soft small">{t("finding.by", { source: f.source.split(", ").map(tr).join(", ") })}{f.inline === false ? `. ${t("finding.notInline")}` : ""}</p>}
     </div>
   );
 }
 
-const ACTION = { add: "Add a finding", update: "Change a finding", remove: "Remove a finding" };
-
-function Suggestion({ p, findings, open, settle }: { p: Proposal; findings: Finding[]; open: boolean; settle: (accept: boolean) => void }) {
-  const target = findings.find((f) => f.id === p.findingId);
-  const shown = p.finding ?? target;
+/** What the AI did to the list in one answer. */
+function Changes({ message, open, undo }: { message: ChatMessage; open: boolean; undo: (changeId?: string) => void }) {
+  const { t } = useTranslation();
+  const { changes } = message;
+  if (!changes.length) return null;
   return (
-    <div className="suggestion">
-      <strong className="small">{ACTION[p.action]}</strong>
-      {p.action === "update" && target && target.title !== p.finding?.title && <p className="soft small">Was: {target.title}</p>}
-      {shown && <FindingView f={{ ...shown, source: undefined }} />}
-      {p.state !== "open" ? <p className="soft small">{p.state === "applied" ? "Applied" : "Dismissed"}</p>
-        : open && <div className="row"><button onClick={() => settle(true)}>Apply</button><button className="quiet" onClick={() => settle(false)}>Dismiss</button></div>}
+    <div className="changes">
+      <ul>
+        {changes.map((c) => {
+          const f = (c.after ?? c.before)!;
+          const moved = c.before && c.after && c.before.severity !== c.after.severity;
+          return (
+            <li key={c.id} className={c.undone ? "undone" : ""}>
+              <div className="row">
+                <span className="change-text"><span className="soft">{t(`chat.action.${c.action}`)} {c.findingId}:</span> {f.title}{moved && <span className="soft"> ({t(`severity.${c.before!.severity}`)} → {t(`severity.${c.after!.severity}`)})</span>}</span>
+                {c.undone ? <span className="soft small">{t("chat.undone")}</span>
+                  : open && <button className="link small" aria-label={t("chat.undoLabel", { title: f.title })} onClick={() => undo(c.id)}>{t("chat.undo")}</button>}
+              </div>
+              {c.before && <details><summary className="soft small">{t("chat.before")}</summary><FindingView f={{ ...c.before, source: undefined }} /></details>}
+            </li>
+          );
+        })}
+      </ul>
+      {open && changes.filter((c) => !c.undone).length > 1 && <button className="quiet" onClick={() => undo()}>{t("chat.undoAll")}</button>}
     </div>
   );
 }
 
-function Chat({ detail, findings, engines, open, act }: { detail: RunDetail; findings: Finding[]; engines: AppState["engines"]; open: boolean; act: Act }) {
+/** Survives leaving the review and coming back, until the page is reloaded. */
+const drafts = new Map<string, unknown>();
+function useDraft<T>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => (drafts.has(key) ? (drafts.get(key) as T) : initial));
+  useEffect(() => { drafts.set(key, value); }, [key, value]);
+  return [value, setValue] as const;
+}
+
+/** Only the connected ones can be picked. */
+export function EngineSelect({ label, engines, value, onChange, disabled }: { label?: string; engines: AppState["engines"]; value: Engine; onChange: (engine: Engine) => void; disabled?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Engine)}>
+      {ENGINES.map((e) => <option key={e} value={e} disabled={!engines[e].ready}>{engines[e].ready ? ENGINE_NAME[e] : t("common.notConnected", { name: ENGINE_NAME[e] })}</option>)}
+    </select>
+  );
+}
+
+function Chat({ detail, engines, open, act }: { detail: RunDetail; engines: AppState["engines"]; open: boolean; act: Act }) {
+  const { t } = useTranslation();
   const { run, messages } = detail;
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`${run.id} chat`, "");
   const [engine, setEngine] = useState<Engine>(ENGINES.find((e) => engines[e].ready) ?? "claude");
   const list = useRef<HTMLDivElement>(null);
   const last = messages.at(-1);
@@ -48,31 +83,26 @@ function Chat({ detail, findings, engines, open, act }: { detail: RunDetail; fin
   };
   const view = (m: ChatMessage) => (
     <div key={m.id} className={`message ${m.role} ${m.status}`}>
-      <span className="soft small">{m.role === "user" ? "You" : ENGINE_NAME[m.engine]}</span>
-      <p>{m.status === "running" ? "Reading the code…" : m.text}</p>
-      {m.proposals.map((p) => (
-        <Suggestion key={p.id} p={p} findings={findings} open={open}
-          settle={(accept) => void act(() => client.chat.settle.mutate({ id: run.id, messageId: m.id, proposalId: p.id, accept }))} />
-      ))}
+      <span className="soft small">{m.role === "user" ? t("chat.you") : ENGINE_NAME[m.engine]}</span>
+      <p>{m.status === "running" ? t("chat.thinking") : m.status === "failed" ? tr(m.text) : m.text}</p>
+      <Changes message={m} open={open && !busy} undo={(changeId) => void act(() => client.chat.undo.mutate({ id: run.id, messageId: m.id, changeId }))} />
     </div>
   );
   return (
-    <section className="chat" aria-label="Discussion">
-      <h2>Discussion</h2>
+    <section className="chat" aria-label={t("chat.title")}>
+      <h2>{t("chat.title")}</h2>
       <div ref={list} className="messages" aria-live="polite">
-        {!messages.length && <p className="soft">{open ? "Ask about a finding, question it, or ask for a better wording. Nothing here goes to GitHub." : "There was no discussion."}</p>}
+        {!messages.length && <p className="soft">{open ? t("chat.hint") : t("chat.none")}</p>}
         {messages.map(view)}
       </div>
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <textarea aria-label="Message" rows={3} value={text} placeholder="Is the first finding really reachable?" onChange={(e) => setText(e.target.value)}
+          <textarea aria-label={t("chat.message")} rows={3} value={text} placeholder={t("chat.placeholder")} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
           <div className="row">
-            <select aria-label="Who answers" value={engine} onChange={(e) => setEngine(e.target.value as Engine)}>
-              {ENGINES.map((e) => <option key={e} value={e} disabled={!engines[e].ready}>{ENGINE_NAME[e]}{engines[e].ready ? "" : " (not ready)"}</option>)}
-            </select>
-            {busy ? <button type="button" className="quiet" onClick={() => void act(() => client.chat.stop.mutate({ id: run.id }))}>Stop</button>
-              : <button disabled={!text.trim() || !engines[engine].ready}>Send</button>}
+            <EngineSelect label={t("chat.who")} engines={engines} value={engine} onChange={setEngine} />
+            {busy ? <button type="button" className="quiet" onClick={() => void act(() => client.chat.stop.mutate({ id: run.id }))}>{t("chat.stop")}</button>
+              : <button disabled={!text.trim() || !engines[engine].ready}>{t("chat.send")}</button>}
           </div>
         </form>
       )}
@@ -82,10 +112,18 @@ function Chat({ detail, findings, engines, open, act }: { detail: RunDetail; fin
 
 /** Runs a mutation and shows its error, if any. True when it worked. */
 export type Act = (work: () => Promise<unknown>) => Promise<boolean>;
-const EVENTS: [ReviewEvent, string][] = [["REQUEST_CHANGES", "Request changes"], ["COMMENT", "Comment"], ["APPROVE", "Approve"]];
-const PUBLISH = { REQUEST_CHANGES: "Request changes on GitHub", COMMENT: "Comment on GitHub", APPROVE: "Approve on GitHub" };
+const EVENTS: ReviewEvent[] = ["REQUEST_CHANGES", "COMMENT", "APPROVE"];
 
-export function Decision({ detail, engines, act }: { detail: RunDetail; engines: AppState["engines"]; act: Act }) {
+/** A finished reviewer can run again until the decision is made. */
+export function canRunAgain({ run, nodes }: RunDetail, nodeId: string) {
+  const status = (id: string) => nodes.find((n) => n.nodeId === id)?.status;
+  const approval = run.flow.nodes.find((n) => n.type === "approval")!;
+  return run.flow.nodes.find((n) => n.id === nodeId)?.type === "review" && ["done", "failed"].includes(status(nodeId)!)
+    && (run.status === "waiting" || (run.status === "running" && status(approval.id) === "pending"));
+}
+
+export function Decision({ detail, engines, act, show }: { detail: RunDetail; engines: AppState["engines"]; act: Act; show: (nodeId: string) => void }) {
+  const { t } = useTranslation();
   const { run, nodes, own } = detail;
   const node = run.flow.nodes.find((n) => n.type === "approval")!;
   const state = nodes.find((n) => n.nodeId === node.id)!;
@@ -94,10 +132,13 @@ export function Decision({ detail, engines, act }: { detail: RunDetail; engines:
   const decided = state.output?.decision;
   const open = state.status === "waiting";
   const url: string | undefined = nodes.find((n) => n.output?.url)?.output.url;
-  const [left, setLeft] = useState<Set<string>>(new Set());
-  const [body, setBody] = useState("");
-  const [picked, setPicked] = useState<ReviewEvent | null>(null);
+  const [left, setLeft] = useDraft(`${run.id} left`, new Set<string>());
+  const [body, setBody] = useDraft(`${run.id} body`, "");
+  const [picked, setPicked] = useDraft<ReviewEvent | null>(`${run.id} event`, null);
   const [sending, setSending] = useState(false);
+  const last = detail.messages.at(-1);
+  const editing = last?.status === "running";
+  const changed = new Set(open ? last?.changes.filter((c) => !c.undone).map((c) => c.findingId) : []);
 
   const selected = findings.filter((f) => (decided ? decided.selected.includes(f.id) : !left.has(f.id)));
   const event: ReviewEvent = decided?.event ?? (own ? "COMMENT" : picked ?? (selected.some((f) => f.severity === "critical" || f.severity === "high") ? "REQUEST_CHANGES" : "COMMENT"));
@@ -105,20 +146,27 @@ export function Decision({ detail, engines, act }: { detail: RunDetail; engines:
 
   return (
     <div className="decision">
-      <section aria-label="Findings">
-        <h2>Findings</h2>
-        {state.error && <p className="error">Nothing was posted. {state.error}</p>}
-        {merge?.output?.missing?.length > 0 && <p className="warning">Incomplete: {merge!.output.missing.join(", ")} failed. Select it in the graph to see why.</p>}
-        {!findings.length && <p className="soft">{merge?.output?.missing?.length ? "The reviewers that finished found nothing to report." : "The reviewers found nothing to report."}</p>}
+      <section aria-label={t("decision.title")}>
+        <h2>{t("decision.title")}</h2>
+        {state.error && <p className="error">{t("decision.notPosted")} {tr(state.error)}</p>}
+        {merge?.output?.missing?.length > 0 && (
+          <p className="warning">{t("decision.incomplete", { count: merge!.output.missing.length, steps: steps(merge!.output.missing) })} {run.flow.nodes.filter((n) => merge!.output.missing.includes(n.label)).map((n) => (
+            <button key={n.id} className="link" onClick={() => show(n.id)}>{t(open ? "decision.seeWhyOrRun" : "decision.seeWhy")}{merge!.output.missing.length > 1 ? ` (${tr(n.label)})` : ""}</button>
+          ))}</p>
+        )}
+        {merge?.output?.again && run.status === "running" && <p className="soft">{t("decision.runningAgain", { steps: steps(run.flow.nodes.filter((n) => merge.output.again.includes(n.id)).map((n) => n.label)) })}</p>}
+        {!findings.length && <p className="soft">{merge?.output?.missing?.length ? t("decision.nothingPartial") : t("decision.nothing")}</p>}
         <ul className="findings">
           {findings.map((f) => (
             <li key={f.id}>
-              <input type="checkbox" aria-label={`Include: ${f.title}`} checked={selected.includes(f)} disabled={!open}
+              <input type="checkbox" aria-label={t("finding.include", { title: f.title })} checked={selected.includes(f)} disabled={!open}
                 onChange={() => setLeft((s) => { const next = new Set(s); if (!next.delete(f.id)) next.add(f.id); return next; })} />
-              <FindingView f={f} />
+              <FindingView f={f} changed={changed.has(f.id)} />
             </li>
           ))}
         </ul>
+      </section>
+      <div className="side">
         {open ? (
           <form className="publish" onSubmit={async (e) => {
             e.preventDefault();
@@ -126,22 +174,23 @@ export function Decision({ detail, engines, act }: { detail: RunDetail; engines:
             await act(() => client.run.approve.mutate({ id: run.id, event, body, selected: selected.map((f) => f.id) }));
             setSending(false);
           }}>
-            <label htmlFor="body">Message (optional with findings)</label>
+            <label htmlFor="body">{t("decision.message")}</label>
             <textarea id="body" rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
             <fieldset>
-              <legend className="soft small">{own ? "This is your own pull request, so GitHub only allows comments." : "Review as"}</legend>
-              {EVENTS.map(([value, label]) => (
-                <label key={value}><input type="radio" name="event" checked={event === value} disabled={own && value !== "COMMENT"} onChange={() => setPicked(value)} /> {label}</label>
+              <legend className="soft small">{own ? t("decision.own") : t("decision.reviewAs")}</legend>
+              {EVENTS.map((value) => (
+                <label key={value}><input type="radio" name="event" checked={event === value} disabled={own && value !== "COMMENT"} onChange={() => setPicked(value)} /> {t(`decision.event.${value}`)}</label>
               ))}
             </fieldset>
+            {editing && <p className="soft small">{t("decision.editing")}</p>}
             <div className="row">
-              <button className="primary" disabled={empty || sending}>{PUBLISH[event]}{selected.length ? ` with ${selected.length}` : ""}</button>
-              <button type="button" className="quiet" onClick={() => void act(() => client.run.discard.mutate({ id: run.id }))}>Discard review</button>
+              <button className="primary" disabled={empty || sending || editing}>{selected.length ? t("decision.publishWith", { action: t(`decision.publish.${event}`), n: selected.length }) : t(`decision.publish.${event}`)}</button>
+              <button type="button" className="quiet" onClick={() => void act(() => client.run.discard.mutate({ id: run.id }))}>{t("decision.discard")}</button>
             </div>
           </form>
-        ) : decided && <p className="soft">You chose: {EVENTS.find(([v]) => v === decided.event)![1].toLowerCase()}, with {selected.length} of {findings.length} findings.{url && <> <a href={url} target="_blank" rel="noreferrer">Open the review on GitHub</a></>}</p>}
-      </section>
-      <Chat detail={detail} findings={findings} engines={engines} open={open} act={act} />
+        ) : decided && <p className="soft">{t("decision.chose", { event: t(`decision.event.${event}`).toLowerCase(), n: selected.length, total: findings.length })}{url && <> <a href={url} target="_blank" rel="noreferrer">{t("common.openOnGitHub")}</a></>}</p>}
+        <Chat detail={detail} engines={engines} open={open} act={act} />
+      </div>
     </div>
   );
 }

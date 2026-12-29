@@ -10,8 +10,9 @@ review requested → checkout → bugs (Claude Code)  → merge → your decisio
 
 - **Finds the work by itself.** It asks GitHub every minute for pull requests waiting for your review. No
   webhooks and no admin rights on the repositories.
-- **Nothing is posted without you.** Pick the findings, talk them through, apply or refuse the AI's
-  changes, then comment, request changes or approve.
+- **Nothing is posted without you.** Ask the AI to add, remove, translate or reword findings, or to change
+  their severity. The list changes as you talk, and every change can be undone. Then publish that final list
+  as a comment, a request for changes or an approval.
 - **Your accounts, your server.** One installation, one user.
 
 > Early version: the flow is fixed. A flow editor and flows per repository come next.
@@ -29,16 +30,18 @@ You need Docker with Compose, and a domain if it runs on a VPS.
    ```
 3. Open it and click **Create the GitHub App**. GitHub shows the app already filled in: confirm, and sign in.
 4. Choose the repositories it can reach.
-5. Connect the reviewers. One is enough; a reviewer that fails doesn't stop the other.
-   - **Codex:** click **Sign in with ChatGPT** in the panel. On a VPS, the last page won't load, because it
-     points to your own computer: paste its address in the panel to finish.
-   - **Claude Code:** set `ANTHROPIC_API_KEY` in `.env`, or run `docker compose exec claude claude /login`.
+5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
+   You can also choose who does each step; if that one is not connected, the other does it.
+   - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
+     points to your own computer: paste its address in the settings to finish.
+   - **Claude Code:** paste an API key, or sign in to it on the server with
+     `docker compose exec claude claude auth login`.
 
-Requests that were already waiting are listed with a **Review**
-   button; from then on, new ones start on their own.
+Requests that were already waiting are listed with a **Review** button; from then on, new ones start on
+their own.
 
-**About Claude accounts.** Torii runs the official Claude Code and never sees its credentials: you sign in
-to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
+**About Claude accounts.** Torii runs the official Claude Code and never sees the credentials of a subscription:
+you sign in to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
 ordinary, individual use. Read [their terms](https://code.claude.com/docs/en/legal-and-compliance) before
 choosing a subscription.
 
@@ -61,7 +64,8 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
 - The GitHub App is yours, not shared with other installations. It can read code and pull requests and write
   reviews, only on the repositories you chose. It is public because GitHub doesn't let a private app be
   installed on organizations; only `OWNER_LOGIN` can sign in.
-- Its tokens last 8 hours and are renewed. They are encrypted in the database with `SECRET_KEY`.
+- Its tokens last 8 hours and are renewed. Those tokens and your Anthropic API key are encrypted in the
+  database with `SECRET_KEY`.
 
 What reaches GitHub is what you select, so read it before publishing.
 
@@ -78,6 +82,10 @@ pnpm check
 `pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data, GitHub App and AI sign-ins are separate
 from the real installation: add `-f docker-compose.dev.yml` to the Claude Code command above. After changing
 dependencies, run it again.
+
+**Translating the panel.** The texts are in `apps/web/public/locales`, served as static files: one file for the panel, and one for what
+the server says. Copy the ones of an existing language, translate, and list them in `apps/web/src/i18n.ts`.
+The tests tell you if a text is missing.
 
 | | |
 |---|---|

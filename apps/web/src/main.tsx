@@ -1,139 +1,101 @@
 import "@xyflow/react/dist/style.css";
 import "./style.css";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ENGINES, ENGINE_NAME } from "@torii/shared";
+import { ENGINES, ENGINE_NAME, type Engine } from "@torii/shared";
 import { type AppState, type RunDetail, type Setup, client, isSignedOut, queryClient, useAppState, useSetup, useLogs, useRun, useServerEvents } from "./api.ts";
-import { type Act, Decision, FindingView } from "./Decision.tsx";
-import { Graph, STATUS_TEXT, duration } from "./Graph.tsx";
-
-
+import { type Act, Decision, EngineSelect, FindingView, canRunAgain } from "./Decision.tsx";
+import { Settings } from "./Settings.tsx";
+import { Home } from "./Home.tsx";
+import { locale, tr } from "./i18n.ts";
+import { Graph, duration } from "./Graph.tsx";
 
 const Logo = () => (
   <span className="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5q14 4 28 0v5H2zM5 14h22v4H5zM8 10h4v19H8zM20 10h4v19h-4z" /></svg>torii</span>
 );
 
-const ERRORS: Record<string, string> = {
-  owner: "That GitHub user is not the owner of this Torii.",
-  signin: "The sign-in did not finish. Try again.",
-  app: "GitHub did not finish creating the app. Try again.",
-};
-
 function Welcome({ setup }: { setup: Setup }) {
-  const error = ERRORS[new URLSearchParams(location.search).get("error") ?? ""];
+  const { t } = useTranslation();
+  const error = (["owner", "signin", "app"] as const).find((e) => e === new URLSearchParams(location.search).get("error"));
   return (
     <main className="signin">
       <Logo />
-      <p>Pull requests that ask for your review get one here first. You decide what goes to GitHub.</p>
-      {error && <p className="error">{error}</p>}
+      <p>{t("welcome.intro")}</p>
+      {error && <p className="error">{t(`welcome.errors.${error}`)}</p>}
       {setup ? (
         <form method="post" action={setup.action}>
-          <p>First, create a GitHub App of your own. Sign in to GitHub as <strong>{setup.owner}</strong> and confirm. It can only:</p>
+          <p><Trans i18nKey="welcome.create" values={{ owner: setup.owner }} components={{ b: <strong /> }} /></p>
           <ul className="permissions">
-            <li>read pull requests and post reviews</li>
-            <li>read code, never change it</li>
+            <li>{t("welcome.canReview")}</li>
+            <li>{t("welcome.canRead")}</li>
           </ul>
-          <p>You choose the repositories it can reach.</p>
+          <p>{t("welcome.choose")}</p>
           <input type="hidden" name="manifest" value={setup.manifest} />
-          <button className="primary">Create the GitHub App</button>
+          <button className="primary">{t("welcome.createButton")}</button>
         </form>
-      ) : <a className="button" href="/auth/login">Sign in with GitHub</a>}
+      ) : <a className="button" href="/auth/login">{t("welcome.signIn")}</a>}
     </main>
   );
 }
 
-function Installations({ state }: { state: AppState }) {
-  const list = state.installations;
-  if (!list) return null;
-  if (!list.length) return (
-    <div className="setup">
-      <p>Torii can't see any repository yet. Choose the ones it can reach. For an organization, one of its owners may have to approve.</p>
-      <a className="button" href={state.installUrl}>Choose repositories</a>
-    </div>
-  );
-  return (
-    <details>
-      <summary className="soft small">Can see {list.length === 1 ? list[0]!.account : `${list.length} accounts`}</summary>
-      <ul>
-        {list.map((i) => <li key={i.account} className="small"><a href={i.url} target="_blank" rel="noreferrer">{i.account}</a> <span className="soft">{i.suspended ? "suspended" : i.all ? "all repositories" : "chosen repositories"}</span></li>)}
-        <li className="small"><a href={state.installUrl}>Add an account or organization</a></li>
-      </ul>
-    </details>
-  );
-}
-
-function CodexSetup({ detail, act }: { detail: string; act: Act }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [address, setAddress] = useState("");
-  const [busy, setBusy] = useState(false);
-  const run = async (work: () => Promise<unknown>) => { setBusy(true); await act(work); setBusy(false); };
-  const begin = () => {
-    // Opened right on the click, or the browser would block it as a popup.
-    const tab = window.open("about:blank", "_blank");
-    void run(async () => {
-      try {
-        const login = await client.codexLogin.start.mutate();
-        setUrl(login.url);
-        if (tab) { tab.opener = null; tab.location.href = login.url; }
-      } catch (e) { tab?.close(); throw e; }
-    });
-  };
-  return (
-    <div className="setup-item">
-      <p>Codex: {detail.toLowerCase()}.</p>
-      <button disabled={busy} onClick={begin}>{url ? "Start again" : "Sign in with ChatGPT"}</button>
-      {url && (
-        <form onSubmit={(e) => { e.preventDefault(); void run(() => client.codexLogin.finish.mutate({ address: address.trim() })); }}>
-          <p>Finish on <a href={url} target="_blank" rel="noreferrer">the ChatGPT page</a>. This panel updates by itself.</p>
-          <label htmlFor="address">Did it end on a page that doesn't load? Copy that page's address and paste it here:</label>
-          <div className="row">
-            <input id="address" type="url" required value={address} placeholder="http://127.0.0.1:1455/auth/callback?code=…" onChange={(e) => setAddress(e.target.value)} />
-            <button disabled={busy || !address.trim()}>Finish</button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-function NodePanel({ detail, nodeId }: { detail: RunDetail; nodeId: string }) {
+function NodePanel({ detail, nodeId, engines, act }: { detail: RunDetail; nodeId: string; engines: AppState["engines"]; act: Act }) {
+  const { t } = useTranslation();
   const node = detail.run.flow.nodes.find((n) => n.id === nodeId)!;
   const state = detail.nodes.find((n) => n.nodeId === nodeId)!;
   const lines = useLogs(detail.run.id, nodeId);
   const o = state.output;
+  const [starting, setStarting] = useState(false);
+  const again = canRunAgain(detail, nodeId);
+  const [picked, setPicked] = useState<Engine | null>(null);
+  const usable = ENGINES.filter((e) => engines[e].ready);
+  const engine = picked ?? (usable.includes(node.engine!) ? node.engine! : usable[0]);
   return (
     <section className="panel">
-      <h2>{node.label}</h2>
+      <div className="row panel-head">
+        <h2>{tr(node.label)}</h2>
+        {again && engine && (
+          <>
+            <button disabled={starting} onClick={async () => { setStarting(true); await act(() => client.run.rerun.mutate({ id: detail.run.id, node: nodeId, engine })); setStarting(false); }}>{t("step.runAgain")}</button>
+            <label className="row">{t("step.with")} <EngineSelect engines={engines} value={engine} onChange={setPicked} /></label>
+          </>
+        )}
+      </div>
+      {again && (engine ? <p className="soft small">{t("step.replaces", { step: tr(node.label) })}</p>
+        : <p className="warning small">{t("step.noAI")} <a href="#settings">{t("common.openSettings")}</a></p>)}
       <p className="soft">
-        {STATUS_TEXT[state.status]}
+        {t(`status.${state.status}`)}
         {node.engine && ` · ${ENGINE_NAME[node.engine]}`}
         {state.startedAt && state.finishedAt ? ` · ${duration(state.startedAt, state.finishedAt)}` : ""}
-        {o?.usage && ` · ${(o.usage.inputTokens + o.usage.outputTokens).toLocaleString("en")} tokens`}
+        {o?.usage && ` · ${t("step.tokens", { n: (o.usage.inputTokens + o.usage.outputTokens).toLocaleString(locale()) })}`}
       </p>
-      {state.error && <p className="error">{state.error}</p>}
-      {node.type === "publish" && o?.url && <p><a href={o.url} target="_blank" rel="noreferrer">Open the review on GitHub</a></p>}
+      {state.error && <p className="error">{tr(state.error)}</p>}
+      {node.type === "publish" && o?.url && <p><a href={o.url} target="_blank" rel="noreferrer">{t("common.openOnGitHub")}</a></p>}
       {node.type === "review" && o && (
-        <>
+        <div className="results">
           <p>{o.summary}</p>
-          {o.findings.map((f: any, i: number) => <FindingView key={i} f={f} />)}
-        </>
+          <div className="finding-grid">{o.findings.map((f: any, i: number) => <FindingView key={i} f={f} />)}</div>
+        </div>
       )}
-      {node.prompt && <details><summary>Instructions</summary><p>{node.prompt}</p></details>}
-      {lines.length > 0 && (
-        <details open={state.status !== "done"} key={`${nodeId}-${state.status === "done"}`}>
-          <summary>Log</summary>
-          <ol className="log">{lines.map((l) => <li key={l.id} className={l.kind}><time>{new Date(l.at).toLocaleTimeString()}</time><span>{l.text}</span></li>)}</ol>
+      <div className="aside">
+        {node.prompt && <details><summary>{t("step.instructions")}</summary><p>{node.prompt}</p></details>}
+        {lines.length > 0 && (
+        <details open={state.status !== "done" || matchMedia("(min-width: 1300px)").matches} key={`${nodeId}-${state.status === "done"}`}>
+          <summary>{t("step.log")}</summary>
+          <ol className="log">{lines.map((l) => <li key={l.id} className={l.kind}><time>{new Date(l.at).toLocaleTimeString(locale())}</time><span>{l.kind === "info" || l.kind === "warn" ? tr(l.text) : l.text}</span></li>)}</ol>
         </details>
       )}
+      </div>
     </section>
   );
 }
 
 function RunView({ id, state, act, start }: { id: string; state: AppState; act: Act; start: (repo: string, number: number) => void }) {
+  const { t } = useTranslation();
   const { data: detail, error } = useRun(id);
   const [picked, setPicked] = useState<string | null>(null);
-  if (!detail) return <main className="empty">{error ? <p className="error">{error.message}</p> : <p className="soft">Loading…</p>}</main>;
+  if (!detail) return <main className="empty">{error ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const { run, nodes } = detail;
   const { pull } = run;
   // Follow the action until the user picks a step.
@@ -147,21 +109,31 @@ function RunView({ id, state, act, start }: { id: string; state: AppState; act: 
         <div>
           <a className="soft" href={pull.url} target="_blank" rel="noreferrer">{pull.repo}#{pull.number}</a>
           <h1>{pull.title}</h1>
-          <p className="soft small">by {pull.author} · {pull.headSha.slice(0, 7)} · {STATUS_TEXT[run.status]}</p>
+          <p className="soft small">{t("common.by", { author: pull.author })} · {pull.headSha.slice(0, 7)} · {t(`status.${run.status}`)}</p>
         </div>
-        {isOpen ? <button className="quiet" onClick={() => void act(() => client.run.cancel.mutate({ id }))}>Cancel review</button>
-          : <button onClick={() => start(pull.repo, pull.number)}>Review again</button>}
+        <div className="row">
+          {isOpen ? <button className="quiet" onClick={() => void act(() => client.run.cancel.mutate({ id }))}>{t("run.cancel")}</button>
+            : <button className="quiet" onClick={() => start(pull.repo, pull.number)}>{t("run.again")}</button>}
+          <a className="button neutral" href="#" title={t("run.closeHint")}>{t("run.close")}</a>
+        </div>
       </div>
-      {error && <p className="error">{error.message}</p>}
+      {error && <p className="error">{tr(error.message)}</p>}
       <div className="graph"><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
       {run.flow.nodes.find((n) => n.id === selected)?.type === "approval"
-        ? <Decision key={id} detail={detail} engines={state.engines} act={act} />
-        : <NodePanel detail={detail} nodeId={selected} />}
+        ? <Decision key={id} detail={detail} engines={state.engines} act={act} show={setPicked} />
+        : <NodePanel key={selected} detail={detail} nodeId={selected} engines={state.engines} act={act} />}
     </main>
   );
 }
 
+/** A refused input comes as the validator's list of problems. */
+function messageOf(e: unknown): string {
+  const { message } = e as Error;
+  try { return JSON.parse(message)[0].message; } catch { return message; }
+}
+
 function App() {
+  const { t } = useTranslation();
   const { data: state, error } = useAppState();
   const setup = useSetup();
   useServerEvents(!!state);
@@ -173,66 +145,53 @@ function App() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
   const act = useCallback<Act>(async (work) => {
-    try { await work(); setNotice(null); return true; } catch (e) { setNotice((e as Error).message); return false; }
+    try { await work(); setNotice(null); return true; } catch (e) { setNotice(messageOf(e)); return false; }
   }, []);
   const start = async (repo: string, number: number) => {
-    try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice((e as Error).message); }
+    try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice(messageOf(e)); }
   };
 
   if (setup.data) return <Welcome setup={setup.data} />;
   if (isSignedOut(error)) return <Welcome setup={null} />;
-  if (!state) return <main className="empty">{error ? <p className="error">{error.message}</p> : <p className="soft">Loading…</p>}</main>;
-  const busy = (repo: string, number: number) => state.runs.some((r) => r.pull.repo === repo && r.pull.number === number && (r.status === "running" || r.status === "waiting"));
+  if (!state) return <main className="empty">{error ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
+  const settings = id === "settings";
+  const review = settings ? null : id;
+  const todo = [
+    state.installations?.length === 0 && t("common.noRepository"),
+    missing.length > 0 && t("common.cantReview", { count: missing.length, names: new Intl.ListFormat(locale()).format(missing.map((e) => ENGINE_NAME[e])) }),
+  ].filter(Boolean).join(" ");
   return (
-    <div className="app">
+    <div className={review ? "app" : "app wide"}>
       <header>
-        <Logo />
+        <a href="#" className="home-link" aria-label={t("home.homeLink")}><Logo /></a>
         <div className="row">
-          {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].ready ? "done" : "failed"}`} />{ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${state.engines[e].detail.toLowerCase()}`}</span>)}
+          {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].ready ? "done" : "failed"}`} />{ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
           <span className="small soft">{state.login}</span>
-          <button className="quiet" onClick={async () => { if (await act(() => client.logout.mutate())) location.reload(); }}>Sign out</button>
+          <a className="button quiet" href="#settings" aria-current={settings ? "page" : undefined}>{t("settings.title")}</a>
         </div>
       </header>
-      <nav aria-label="Reviews">
-        <div className="nav-title"><h2>Review requests</h2><button className="quiet" onClick={() => void act(() => client.checkNow.mutate())}>Check now</button></div>
-        {state.poll.error && <p className="error small">{state.poll.error}</p>}
-        {!state.pulls.length && <p className="soft small">{state.poll.lastAt ? "No pull requests. New requests start a review on their own." : "Checking GitHub…"}</p>}
-        <ul>
-          {state.pulls.map((p) => (
-            <li key={`${p.repo}#${p.number}`} className="pull">
-              <a href={p.url} target="_blank" rel="noreferrer"><span className="soft small">{p.repo}#{p.number}</span>{p.title}</a>
-              {!busy(p.repo, p.number) && <button onClick={() => void start(p.repo, p.number)}>Review</button>}
-            </li>
-          ))}
-        </ul>
-        {!!state.installations?.length && <Installations state={state} />}
-        <h2>Reviews</h2>
-        {!state.runs.length && <p className="soft small">None yet.</p>}
+      {review && <nav aria-label={t("home.title")}>
+        <a className="small" href="#">{t("home.all")}</a>
+        <h2>{t("home.title")}</h2>
         <ul>
           {state.runs.map((r) => (
             <li key={r.id}>
               <a className="run" href={`#${r.id}`} aria-current={r.id === id ? "page" : undefined}>
                 <span className="soft small">{r.pull.repo}#{r.pull.number}</span>
                 {r.pull.title}
-                <span className="small"><i className={`dot ${r.status}`} />{STATUS_TEXT[r.status]}</span>
+                <span className="small"><i className={`dot ${r.status}`} />{t(`status.${r.status}`)}</span>
               </a>
             </li>
           ))}
         </ul>
-      </nav>
+      </nav>}
       <div className="content">
-        {notice && <p className="error notice" role="alert">{notice}</p>}
-        {!state.installations?.length && <Installations state={state} />}
-        {missing.length > 0 && (
-          <details className="setup" open={missing.length === ENGINES.length}>
-            <summary>{missing.map((e) => ENGINE_NAME[e]).join(" and ")} not ready</summary>
-            {!state.engines.codex.ready && <CodexSetup detail={state.engines.codex.detail} act={act} />}
-            {!state.engines.claude.ready && <p className="setup-item">Claude Code: {state.engines.claude.detail.toLowerCase()}. Set <code>ANTHROPIC_API_KEY</code> on the server, or run <code>docker compose exec claude claude /login</code> there. Then click Check now.</p>}
-          </details>
-        )}
-        {id ? <RunView key={id} id={id} state={state} act={act} start={start} />
-          : <main className="empty"><p className="soft">Pick a review to see its flow.</p></main>}
+        {notice && <p className="error notice" role="alert">{tr(notice)}</p>}
+        {!settings && todo && <p className="setup">{todo} <a href="#settings">{t("common.openSettings")}</a></p>}
+        {settings ? <Settings state={state} act={act} />
+          : review ? <RunView key={review} id={review} state={state} act={act} start={start} />
+          : <Home state={state} act={act} />}
       </div>
     </div>
   );

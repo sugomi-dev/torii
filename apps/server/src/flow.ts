@@ -1,4 +1,4 @@
-import type { Flow } from "@torii/shared";
+import type { Engine, Flow } from "@torii/shared";
 
 /** The built-in flow. The executor runs any acyclic graph of these nodes; an editor comes next. */
 export const DEFAULT_FLOW: Flow = {
@@ -23,3 +23,8 @@ export const DEFAULT_FLOW: Flow = {
     { from: "merge", to: "approval" }, { from: "approval", to: "publish" },
   ],
 };
+
+/** The built-in flow with the engines the user chose. */
+export function flowWith(chosen: Record<string, Engine>): Flow {
+  return { ...DEFAULT_FLOW, nodes: DEFAULT_FLOW.nodes.map((n) => (n.type === "review" ? { ...n, engine: chosen[n.id] ?? n.engine } : n)) };
+}

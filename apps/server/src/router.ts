@@ -2,17 +2,19 @@ import { on } from "node:events";
 import { setTimeout } from "node:timers/promises";
 import { TRPCError, initTRPC } from "@trpc/server";
 import { z } from "zod";
-import { ENGINES, type Engine } from "@torii/shared";
+import { ENGINES, LANGUAGES, type Language, type Engine } from "@torii/shared";
 import type { Store } from "./db.ts";
 import type { Accounts } from "./accounts.ts";
+import type { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
 import { type Executor, type ExecutorEvent, Refused } from "./executor.ts";
+import { DEFAULT_FLOW, flowWith } from "./flow.ts";
 import { GitHubError } from "./github.ts";
 import type { Poller } from "./poller.ts";
 import type { EngineStatus, Runners } from "./runner-client.ts";
 
 export interface Services {
-  config: Config; store: Store; executor: Executor; poller: Poller; runners: Runners; accounts: Accounts;
+  config: Config; store: Store; executor: Executor; poller: Poller; runners: Runners; accounts: Accounts; claudeKey: ClaudeKey;
 }
 /** `session` is the hash of a valid session, or null. */
 export interface Context { session: string | null }
@@ -34,7 +36,7 @@ const authed = t.procedure.use(async ({ ctx, next }) => {
 const runId = z.object({ id: z.uuid() });
 const engine = z.enum(ENGINES);
 
-export function createRouter({ config, store, executor, poller, runners, accounts }: Services) {
+export function createRouter({ config, store, executor, poller, runners, accounts, claudeKey }: Services) {
   let engines: { at: number; value: Promise<Record<Engine, EngineStatus>> } | null = null;
   const engineStatus = () => {
     if (!engines || Date.now() - engines.at > 30_000) {
@@ -42,6 +44,11 @@ export function createRouter({ config, store, executor, poller, runners, account
       engines = { at: Date.now(), value: all.then((list) => Object.fromEntries(list) as Record<Engine, EngineStatus>) };
     }
     return engines.value;
+  };
+
+  const enginesChanged = () => {
+    engines = null;
+    executor.emit("event", { type: "change", runId: null });
   };
 
   // Codex tells nobody when the user finishes, so look until it is done or the sign-in expires.
@@ -53,8 +60,7 @@ export function createRouter({ config, store, executor, poller, runners, account
       await setTimeout(2000, null, { ref: false });
       if (signal.aborted) return;
       if (!(await runners.status("codex")).ready) continue;
-      engines = null;
-      executor.emit("event", { type: "change", runId: null });
+      enginesChanged();
       return;
     }
   };
@@ -64,15 +70,27 @@ export function createRouter({ config, store, executor, poller, runners, account
     setup: t.procedure.query(async () => ((await accounts.app()) ? null : {
       owner: config.ownerLogin, action: `${config.github.webUrl}/settings/apps/new`, manifest: JSON.stringify(accounts.manifest()),
     })),
-    state: authed.query(async () => ({
-      login: await accounts.login(),
-      installations: poller.installations,
-      installUrl: `${config.github.webUrl}/apps/${(await accounts.app())?.slug}/installations/new`,
-      engines: await engineStatus(),
-      pulls: await store.pulls(),
-      runs: (await store.runs()).map(({ flow: _, pull: { body: __, ...pull }, ...run }) => ({ ...run, pull })),
-      poll: { lastAt: poller.lastAt, error: poller.error },
-    })),
+    state: authed.query(async () => {
+      const slug = (await accounts.app())?.slug;
+      const runs = await store.runs();
+      const overview = await store.overview(runs.map((r) => r.id));
+      return {
+        login: await accounts.login(),
+        installations: poller.installations,
+        installUrl: `${config.github.webUrl}/apps/${slug}/installations/new`,
+        appUrl: `${config.github.webUrl}/settings/apps/${slug}`,
+        claudeKeyHint: await claudeKey.hint(),
+        engines: await engineStatus(),
+        language: await executor.language(),
+        reviewers: flowWith(await store.reviewers()).nodes.flatMap((n) => (n.type === "review" ? [{ id: n.id, label: n.label, engine: n.engine! }] : [])),
+        pulls: await store.pulls(),
+        runs: runs.map(({ flow, pull: { body: _, ...pull }, ...run }) => {
+          const { statuses, severities } = overview.get(run.id)!;
+          return { ...run, pull, severities, steps: flow.nodes.map((n) => ({ label: n.label, status: statuses[n.id]! })) };
+        }),
+        poll: { lastAt: poller.lastAt, error: poller.error },
+      };
+    }),
     checkNow: authed.mutation(async () => { engines = null; await poller.poll(); }),
     codexLogin: t.router({
       start: authed.mutation(async () => {
@@ -81,6 +99,27 @@ export function createRouter({ config, store, executor, poller, runners, account
         return login;
       }),
       finish: authed.input(z.object({ address: z.url().max(8000) })).mutation(({ input }) => runners.finishCodexLogin(input.address)),
+      logout: authed.mutation(async () => {
+        watch?.abort();
+        await runners.codexLogout();
+        enginesChanged();
+      }),
+    }),
+    setLanguage: authed.input(z.object({ language: z.enum(Object.keys(LANGUAGES) as [Language, ...Language[]]) })).mutation(async ({ input }) => {
+      await store.setSetting("language", input.language);
+      executor.emit("event", { type: "change", runId: null });
+    }),
+    setReviewer: authed.input(z.object({ node: z.string(), engine })).mutation(async ({ input }) => {
+      if (!DEFAULT_FLOW.nodes.some((n) => n.id === input.node && n.type === "review")) throw new Refused("No such step.");
+      await store.setReviewer(input.node, input.engine);
+      executor.emit("event", { type: "change", runId: null });
+    }),
+    claudeKey: t.router({
+      save: authed.input(z.object({ key: z.string().trim().regex(/^[\x21-\x7e]{1,500}$/, "That is not an API key.") })).mutation(async ({ input }) => {
+        await claudeKey.save(input.key);
+        enginesChanged();
+      }),
+      remove: authed.mutation(async () => { await claudeKey.remove(); enginesChanged(); }),
     }),
     logout: authed.mutation(({ ctx }) => store.removeSession(ctx.session)),
 
@@ -99,6 +138,7 @@ export function createRouter({ config, store, executor, poller, runners, account
         return { id: await executor.start(await github.pull(repo, number)) };
       }),
       cancel: authed.input(runId).mutation(({ input }) => executor.cancel(input.id)),
+      rerun: authed.input(runId.extend({ node: z.string(), engine })).mutation(({ input }) => executor.rerun(input.id, input.node, input.engine)),
       discard: authed.input(runId).mutation(({ input }) => executor.discard(input.id)),
       approve: authed.input(runId.extend({
         event: z.enum(["COMMENT", "REQUEST_CHANGES", "APPROVE"]), body: z.string().max(60_000), selected: z.array(z.string()),
@@ -109,8 +149,8 @@ export function createRouter({ config, store, executor, poller, runners, account
       send: authed.input(runId.extend({ engine, text: z.string().trim().min(1).max(20_000) }))
         .mutation(({ input }) => executor.chat(input.id, input.engine, input.text)),
       stop: authed.input(runId).mutation(({ input }) => executor.stopChat(input.id)),
-      settle: authed.input(runId.extend({ messageId: z.int(), proposalId: z.uuid(), accept: z.boolean() }))
-        .mutation(({ input }) => executor.settleProposal(input.id, input.messageId, input.proposalId, input.accept)),
+      undo: authed.input(runId.extend({ messageId: z.int(), changeId: z.uuid().optional() }))
+        .mutation(({ input }) => executor.undo(input.id, input.messageId, input.changeId)),
     }),
 
     /** Says what changed, not the new state: the browser asks for what it is showing. */

@@ -8,7 +8,7 @@ import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { stripVTControlCharacters } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { sameSecret } from "@torii/shared/same-secret";
 import { ENGINES, type Engine, type RunnerEvent } from "@torii/shared";
 import { COMMANDS, STATUS } from "./engines.ts";
@@ -26,7 +26,13 @@ const timeoutMs = Number(process.env.REVIEW_TIMEOUT_MINUTES ?? 20) * 60_000;
 const PASS = ["PATH", "HOME", "LANG", "TMPDIR", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "HTTPS_PROXY", "NO_PROXY"];
 const env = Object.fromEntries(PASS.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))) as NodeJS.ProcessEnv;
 
-function status(engine: Engine): Promise<{ ready: boolean; detail: string }> {
+/** With the key from the panel, if there is one. It comes with each request and is not kept. */
+function envFor(engine: Engine, req: IncomingMessage): NodeJS.ProcessEnv {
+  const key = req.headers["x-claude-key"];
+  return engine === "claude" && typeof key === "string" ? { ...env, ANTHROPIC_API_KEY: key } : env;
+}
+
+function status(engine: Engine, env: NodeJS.ProcessEnv): Promise<{ ready: boolean; detail: string }> {
   return new Promise((done) => {
     execFile(engine, STATUS[engine], { env, timeout: 12_000 }, (error) => {
       if (!error) done({ ready: true, detail: "Signed in" });
@@ -63,6 +69,11 @@ async function codexLogin(): Promise<{ url: string }> {
     child.on("error", fail);
     child.on("close", () => fail(new Error(`Codex did not start the sign-in. ${stripVTControlCharacters(text).trim().slice(-500)}`)));
   });
+}
+
+async function codexLogout() {
+  signingIn?.kill("SIGKILL");
+  await promisify(execFile)("codex", ["logout"], { env, timeout: 12_000 });
 }
 
 /** Hands Codex the address the browser ended at, when that browser is on another machine. */
@@ -116,7 +127,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   await writeFile(schemaPath, JSON.stringify(job.schema));
   const command = COMMANDS[job.engine as Engine](job.schema, schemaPath, job.model);
   const cwd = join(root, job.runId, "view");
-  const child = spawn(command.bin, command.args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(command.bin, command.args, { cwd, env: envFor(job.engine, req), detached: true, stdio: ["pipe", "pipe", "pipe"] });
   // The CLIs start their own children, so stop the whole group.
   const kill = () => { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } };
   let settled = false;
@@ -150,11 +161,12 @@ const server = createServer(async (req, res) => {
   const engine = /^\/status\/(\w+)$/.exec(req.url ?? "")?.[1] as Engine | undefined;
   try {
     if (req.method === "POST" && req.url === "/run") await run(req, res);
-    else if (req.method === "POST" && req.url?.startsWith("/login/codex") && enabled.includes("codex")) {
-      const work = req.url === "/login/codex/finish" ? readBody(req).then((b) => finishCodexLogin(b.address)).then(() => ({})) : codexLogin();
+    else if (req.method === "POST" && /^\/(login|logout)\/codex/.test(req.url ?? "") && enabled.includes("codex")) {
+      const work = req.url === "/login/codex/finish" ? readBody(req).then((b) => finishCodexLogin(b.address)).then(() => ({}))
+        : req.url === "/logout/codex" ? codexLogout().then(() => ({})) : codexLogin();
       const answer = await work.catch((e: Error) => ({ error: e.message }));
       res.writeHead("error" in answer ? 502 : 200, { "content-type": "application/json" }).end(JSON.stringify(answer));
-    } else if (engine && enabled.includes(engine)) res.setHeader("content-type", "application/json").end(JSON.stringify(await status(engine)));
+    } else if (engine && enabled.includes(engine)) res.setHeader("content-type", "application/json").end(JSON.stringify(await status(engine, envFor(engine, req))));
     else res.writeHead(404).end();
   } catch (e) {
     console.error(e);

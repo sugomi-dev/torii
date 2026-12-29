@@ -27,6 +27,7 @@ export function loadConfig() {
       webUrl: process.env.GITHUB_WEB_URL ?? "https://github.com",
       apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
     },
+    anthropicUrl: process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com",
     runners: {
       claude: process.env.CLAUDE_RUNNER_URL ?? "http://127.0.0.1:4000",
       codex: process.env.CODEX_RUNNER_URL ?? "http://127.0.0.1:4000",

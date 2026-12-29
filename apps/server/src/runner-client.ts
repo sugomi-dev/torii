@@ -1,3 +1,4 @@
+import type { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
 import type { Engine, LogLine, RunnerEvent, Usage } from "@torii/shared";
 
@@ -9,10 +10,12 @@ export interface EngineStatus { ready: boolean; detail: string }
 
 export class Runners {
   #config: Config;
-  constructor(config: Config) { this.#config = config; }
+  #claudeKey: ClaudeKey;
+  constructor(config: Config, claudeKey: ClaudeKey) { this.#config = config; this.#claudeKey = claudeKey; }
 
-  #fetch(engine: Engine, path: string, init: RequestInit) {
-    return fetch(this.#config.runners[engine] + path, { ...init, headers: { authorization: `Bearer ${this.#config.runnerToken}` } });
+  async #fetch(engine: Engine, path: string, init: RequestInit) {
+    const key = engine === "claude" ? await this.#claudeKey.get() : null;
+    return fetch(this.#config.runners[engine] + path, { ...init, headers: { authorization: `Bearer ${this.#config.runnerToken}`, ...(key ? { "x-claude-key": key } : {}) } });
   }
 
   async status(engine: Engine): Promise<EngineStatus> {
@@ -23,15 +26,16 @@ export class Runners {
     } catch { return { ready: false, detail: "Runner unreachable" }; }
   }
 
-  async #codexLogin(path: string, body?: unknown): Promise<any> {
+  async #codex(path: string, body?: unknown): Promise<any> {
     const response = await this.#fetch("codex", path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) }).catch(() => null);
     if (!response) throw new Refused("The Codex runner is unreachable.");
     const answer = (await response.json()) as { error?: string };
     if (answer.error) throw new Refused(answer.error);
     return answer;
   }
-  startCodexLogin(): Promise<{ url: string }> { return this.#codexLogin("/login/codex"); }
-  async finishCodexLogin(address: string) { await this.#codexLogin("/login/codex/finish", { address }); }
+  startCodexLogin(): Promise<{ url: string }> { return this.#codex("/login/codex"); }
+  async finishCodexLogin(address: string) { await this.#codex("/login/codex/finish", { address }); }
+  async codexLogout() { await this.#codex("/logout/codex"); }
 
   async run(job: Job, log: (kind: LogLine["kind"], text: string) => void, signal: AbortSignal): Promise<{ output: any; usage: Usage }> {
     const response = await this.#fetch(job.engine, "/run", { method: "POST", body: JSON.stringify(job), signal });
