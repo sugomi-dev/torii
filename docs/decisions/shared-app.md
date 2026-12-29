@@ -18,7 +18,7 @@ _Everything between these two markers is yours. sugomi never rewrites it._
 
 ## Considered and rejected
 
-- **Every installation creates its own app** (nothing refuses it) — one more step before anything works; it is still there for who doesn't want to depend on the shared one
+- **Every installation creates its own app** (nothing refuses it) — one more step before anything works; who doesn't want to depend on the shared one can still set theirs
 - **A server of the project that keeps the secret** (nothing refuses it) — every self-hosted Torii would depend on it, and it would see their tokens
 
 ## What keeps it

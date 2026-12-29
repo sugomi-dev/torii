@@ -41,7 +41,6 @@ export class Poller {
       const account = await this.#accounts.get();
       if (!account) return;
       this.installations = await account.github.installations();
-      if (this.installations[0]) await this.#accounts.setSlug(this.installations[0].appSlug);
       const startedAt = Date.now();
       const { pulls, complete } = await account.github.reviewRequests(this.#teams);
       const known = new Set((await this.#store.pulls()).map((p) => `${p.repo}#${p.number}`));

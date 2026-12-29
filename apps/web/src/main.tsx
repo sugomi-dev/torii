@@ -5,7 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ENGINES, ENGINE_NAME, type Engine, type Thread } from "@torii/shared";
-import { type AppState, type RunDetail, type Setup, checkSignIn, client, isSignedOut, queryClient, startSignIn, useAppState, useSetup, useLogs, useRun, useServerEvents } from "./api.ts";
+import { type AppState, type RunDetail, checkSignIn, client, isSignedOut, queryClient, startSignIn, useAppState, useOwner, useLogs, useRun, useServerEvents } from "./api.ts";
 import { type Act, Decision, EngineSelect, FindingView, canRunAgain } from "./Decision.tsx";
 import { ThreadView } from "./Threads.tsx";
 import { Settings } from "./Settings.tsx";
@@ -17,7 +17,7 @@ const Logo = () => (
   <span className="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5q14 4 28 0v5H2zM5 14h22v4H5zM8 10h4v19H8zM20 10h4v19h-4z" /></svg>torii</span>
 );
 
-type SignInError = "owner" | "signin" | "app";
+type SignInError = "owner" | "signin";
 
 /** The user types a code on GitHub, and this page notices when it is done. */
 function CodeSignIn({ fail }: { fail: (error: SignInError | null) => void }) {
@@ -58,33 +58,21 @@ function CodeSignIn({ fail }: { fail: (error: SignInError | null) => void }) {
   );
 }
 
-function Welcome({ setup }: { setup: Setup }) {
+function Welcome({ owner }: { owner: string }) {
   const { t } = useTranslation();
-  const [error, setError] = useState(() => (["owner", "signin", "app"] as const).find((e) => e === new URLSearchParams(location.search).get("error")) ?? null as SignInError | null);
+  const [error, setError] = useState<SignInError | null>(null);
   return (
     <main className="signin">
       <Logo />
       <p>{t("welcome.intro")}</p>
       {error && <p className="error">{t(`welcome.errors.${error}`)}</p>}
-      {setup ? (
-        <>
-          <p><Trans i18nKey="welcome.about" values={{ owner: setup.owner }} components={{ b: <strong /> }} /></p>
-          <ul className="permissions">
-            <li>{t("welcome.canReview")}</li>
-            <li>{t("welcome.canRead")}</li>
-          </ul>
-          <p>{t("welcome.choose")}</p>
-          <CodeSignIn fail={setError} />
-          <details>
-            <summary>{t("welcome.own")}</summary>
-            <form method="post" action={setup.action}>
-              <p>{t("welcome.whyOwn")}</p>
-              <input type="hidden" name="manifest" value={setup.manifest} />
-              <button>{t("welcome.createButton")}</button>
-            </form>
-          </details>
-        </>
-      ) : <a className="button" href="/auth/login">{t("welcome.signIn")}</a>}
+      <p><Trans i18nKey="welcome.about" values={{ owner }} components={{ b: <strong /> }} /></p>
+      <ul className="permissions">
+        <li>{t("welcome.canReview")}</li>
+        <li>{t("welcome.canRead")}</li>
+      </ul>
+      <p>{t("welcome.choose")}</p>
+      <CodeSignIn fail={setError} />
     </main>
   );
 }
@@ -193,7 +181,7 @@ function messageOf(e: unknown): string {
 function App() {
   const { t } = useTranslation();
   const { data: state, error } = useAppState();
-  const setup = useSetup();
+  const owner = useOwner();
   useServerEvents(!!state);
   const [id, setId] = useState(location.hash.slice(1) || null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -209,7 +197,7 @@ function App() {
     try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice(messageOf(e)); }
   };
 
-  if (isSignedOut(error) && setup.data !== undefined) return <Welcome setup={setup.data} />;
+  if (isSignedOut(error) && owner) return <Welcome owner={owner} />;
   if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
   const settings = id === "settings";

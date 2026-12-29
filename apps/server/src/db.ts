@@ -91,7 +91,6 @@ export class Store {
 
   async removeSetting(key: string) { await this.#sql`DELETE FROM settings WHERE key = ${key}`; }
   /** Keeps the value that is already there, if any. */
-  async addSetting(key: string, value: string) { await this.#sql`INSERT INTO settings VALUES (${key}, ${value}) ON CONFLICT (key) DO NOTHING`; }
 
   async addSession(hash: string, expiresAt: Date) {
     await this.#sql`DELETE FROM sessions WHERE expires_at < now()`;

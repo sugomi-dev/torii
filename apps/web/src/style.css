@@ -121,7 +121,6 @@ legend { padding: 0; margin-bottom: 4px; }
   .title { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none !important; } }
-.signin form { display: grid; gap: 14px; justify-items: start; }
 .code { display: grid; gap: 12px; justify-items: start; }
 .code output { font-size: 28px; letter-spacing: .12em; }
 .permissions { list-style: disc; padding-left: 20px; }

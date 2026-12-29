@@ -18,4 +18,4 @@ status: accepted
 
 ## What keeps it
 
-Nothing can. The permissions are values in the app's manifest, not imports.
+Nothing can. The permissions are in the settings of the app on GitHub, not in the code.

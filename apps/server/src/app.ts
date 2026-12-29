@@ -4,7 +4,6 @@ import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { sameSecret } from "@torii/shared/same-secret";
 import { Accounts } from "./accounts.ts";
 import { ClaudeKey } from "./claude-key.ts";
 import type { Config } from "./config.ts";
@@ -47,18 +46,6 @@ export async function createApp(config: Config) {
     return hash && (await store.hasSession(hash)) ? hash : null;
   };
 
-  // Where GitHub comes back to after creating the app, and after installing it.
-  app.get("/auth/app", async (c) => {
-    const code = c.req.query("code");
-    if (await accounts.ownApp()) return c.redirect("/");
-    const result = code ? await accounts.createApp(code).catch((e) => { console.error("Could not create the GitHub App:", e); return "app"; }) : "app";
-    return c.redirect(result === "ok" ? "/auth/login" : `/?error=${result}`);
-  });
-  app.get("/auth/installed", async (c) => {
-    if (await session(c)) void poller.poll();
-    return c.redirect("/");
-  });
-
   const enter = async (c: Context) => {
     const value = randomToken();
     await store.addSession(sha256(value), new Date(Date.now() + SESSION_MS));
@@ -85,25 +72,6 @@ export async function createApp(config: Config) {
     if (answer.result !== "pending") deleteCookie(c, "torii_code", cookie);
     if (answer.result === "ok") await enter(c);
     return c.json(answer);
-  });
-
-  app.get("/auth/login", async (c) => {
-    const state = randomToken();
-    const url = await accounts.signInUrl(state);
-    if (!url) return c.redirect("/");
-    setCookie(c, "torii_state", state, { ...cookie, maxAge: 600 });
-    return c.redirect(url);
-  });
-
-  app.get("/auth/callback", async (c) => {
-    const expected = getCookie(c, "torii_state");
-    deleteCookie(c, "torii_state", cookie);
-    const { state, code } = c.req.query();
-    if (!expected || !state || !code || !sameSecret(expected, state)) return c.redirect("/?error=signin");
-    const result = await accounts.signIn(code);
-    if (result !== "ok") return c.redirect(`/?error=${result}`);
-    await enter(c);
-    return c.redirect("/");
   });
 
   app.all("/trpc/*", async (c) => {

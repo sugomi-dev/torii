@@ -33,8 +33,7 @@ You need Docker with Compose, and a domain if it runs on a VPS.
    - **HTTPS:** add `https` to `COMPOSE_PROFILES`, and Caddy gets the certificate for your domain.
 2. Start it with `docker compose up -d` and open the address in `PUBLIC_URL`.
 3. Click **Sign in with GitHub** and type the code on GitHub. This uses the app
-   [Torii by Sugomi](https://github.com/apps/torii-by-sugomi). To not depend on it, open **Use a GitHub App of
-   your own** on that page: GitHub shows one already filled in.
+   [Torii by Sugomi](https://github.com/apps/torii-by-sugomi).
 4. In **Settings**, install it on the repositories you choose.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
    You can also choose who does each step; if that one is not connected, the other does it.
@@ -60,8 +59,12 @@ choosing a subscription.
 **Organizations.** Install the app on each one. If you are not an owner, GitHub sends them the request. The
 code under review is sent to Anthropic and OpenAI, so check that you are allowed to do that.
 
-**Starting over.** If you delete your own app on GitHub or lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
-`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('app', 'account', 'claude_key')"`
+**A GitHub App of your own.** To not depend on Torii by Sugomi, create an app on GitHub with **Device Flow** on,
+no webhook, and these repository permissions: pull requests (read and write) and contents (read only). Then set
+`GITHUB_APP_CLIENT_ID` and `GITHUB_APP_SLUG`.
+
+**Starting over.** If you lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key')"`
 (with your own database, run that `DELETE` there)
 
 ## Security
@@ -97,7 +100,7 @@ pnpm test    # Vitest: real server, runner, Postgres and git; fake GitHub and AI
 pnpm check   # types, then the rules of sugomi.json
 ```
 
-`pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data, GitHub App and AI sign-ins are separate
+`pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data and sign-ins are separate
 from the real installation: add `-f infra/docker-compose.dev.yml` to the Claude Code command above. After changing
 dependencies, run it again.
 

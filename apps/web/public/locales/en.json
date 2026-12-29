@@ -35,11 +35,8 @@
     "copy": "Copy",
     "openGitHub": "Open GitHub",
     "waiting": "This page continues by itself when you finish there.",
-    "own": "Use a GitHub App of your own",
-    "whyOwn": "Whoever maintains Torii by Sugomi holds its key, which reaches the repositories where it is installed. With an app of your own, only you hold it.",
-    "createButton": "Create the GitHub App",
     "signIn": "Sign in with GitHub",
-    "errors": {"owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again.", "app": "GitHub did not finish creating the app. Try again."}
+    "errors": {"owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again."}
   },
   "home": {
     "title": "Reviews",
@@ -138,7 +135,7 @@
   "settings": {
     "title": "Settings",
     "back": "Back to reviews",
-    "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "app": "App settings on GitHub", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
+    "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
     "claude": {"usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
     "codex": {"about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
     "reviewers": {"title": "Who reviews", "about": "For new reviews. If the one you chose is not connected, the other does the step.", "label": "Who reviews: {{step}}"},

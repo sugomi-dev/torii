@@ -37,14 +37,14 @@
         { "option": "Write access to contents, to resolve threads", "whyNot": "too much for that: Torii answers the thread and links to it" }
       ],
       "enforcement": "none",
-      "whyNotEnforceable": "The permissions are values in the app's manifest, not imports."
+      "whyNotEnforceable": "The permissions are in the settings of the app on GitHub, not in the code."
     },
     {
       "id": "shared-app",
       "title": "One GitHub App for everyone, without its secret",
       "why": "Nobody has to create an app to try Torii. The code of a public project can't hold a secret, so the sign-in is the one by code, which needs none.",
       "alternatives": [
-        { "option": "Every installation creates its own app", "whyNot": "one more step before anything works; it is still there for who doesn't want to depend on the shared one" },
+        { "option": "Every installation creates its own app", "whyNot": "one more step before anything works; who doesn't want to depend on the shared one can still set theirs" },
         { "option": "A server of the project that keeps the secret", "whyNot": "every self-hosted Torii would depend on it, and it would see their tokens" }
       ],
       "enforcement": "none",

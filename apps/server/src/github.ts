@@ -12,7 +12,7 @@ export class GitHubError extends Error {
   }
 }
 
-export interface Installation { appSlug: string; account: string; all: boolean; url: string; suspended: boolean; permissions: Record<string, string> }
+export interface Installation { account: string; all: boolean; url: string; suspended: boolean; permissions: Record<string, string> }
 
 export class GitHub {
   #api: string;
@@ -40,15 +40,11 @@ export class GitHub {
 
   async login(): Promise<string> { return (await this.#request("/user")).login; }
 
-  async convertManifest(code: string): Promise<{ slug: string; client_id: string; client_secret: string; owner: { login: string } }> {
-    return this.#request(`/app-manifests/${encodeURIComponent(code)}/conversions`, { method: "POST" });
-  }
-
   /** The accounts where the app is installed and the user can see it. */
   async installations(): Promise<Installation[]> {
     const { installations } = await this.#request("/user/installations?per_page=100");
     return installations.map((i: any) => ({
-      appSlug: i.app_slug, account: i.account.login ?? i.account.slug, all: i.repository_selection === "all", url: i.html_url, suspended: !!i.suspended_at, permissions: i.permissions,
+      account: i.account.login ?? i.account.slug, all: i.repository_selection === "all", url: i.html_url, suspended: !!i.suspended_at, permissions: i.permissions,
     }));
   }
 

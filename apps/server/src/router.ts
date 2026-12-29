@@ -71,21 +71,15 @@ export function createRouter({ config, store, executor, poller, runners, account
   });
 
   return t.router({
-    /** The only thing anyone can ask: what the sign-in needs. Null when this installation has its own app. */
-    setup: t.procedure.query(async () => ((await accounts.ownApp()) ? null : {
-      owner: config.ownerLogin, action: `${config.github.webUrl}/settings/apps/new`, manifest: JSON.stringify(accounts.manifest()),
-    })),
+    /** The only thing anyone can ask: who may sign in. */
+    owner: t.procedure.query(() => config.ownerLogin),
     state: authed.query(async () => {
-      const own = await accounts.ownApp();
-      const { slug } = await accounts.app();
       const runs = await store.runs();
       const overview = await store.overview(runs.map((r) => r.id));
       return {
         login: await accounts.login(),
         installations: poller.installations,
-        installUrl: `${config.github.webUrl}/apps/${slug}/installations/new`,
-        // Only the owner of an app can open its settings.
-        appUrl: own && `${config.github.webUrl}/settings/apps/${slug}`,
+        installUrl: `${config.github.webUrl}/apps/${config.github.app.slug}/installations/new`,
         claudeKeyHint: await claudeKey.hint(),
         engines: await engineStatus(),
         language: await executor.language(),

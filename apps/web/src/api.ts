@@ -8,7 +8,6 @@ import { useEffect } from "react";
 
 type Outputs = inferRouterOutputs<AppRouter>;
 export type AppState = Outputs["state"];
-export type Setup = Outputs["setup"];
 export type RunDetail = Outputs["run"]["get"];
 
 export const isSignedOut = (e: unknown) => e instanceof TRPCClientError && e.data?.code === "UNAUTHORIZED";
@@ -53,7 +52,7 @@ async function post<T>(path: string): Promise<T> {
 export const startSignIn = () => post<{ code: string; url: string; interval: number }>("/auth/code");
 export const checkSignIn = () => post<{ result: "ok" | "owner" | "signin" | "pending"; interval?: number }>("/auth/code/check");
 
-export const useSetup = () => useQuery(trpc.setup.queryOptions());
+export const useOwner = () => useQuery(trpc.owner.queryOptions()).data;
 export const useAppState = () => useQuery(trpc.state.queryOptions());
 export const useRun = (id: string) => useQuery(trpc.run.get.queryOptions({ id }));
 /** Whether the author did something after this round started. Asks GitHub, so only while it matters. */
