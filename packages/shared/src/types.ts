@@ -1,6 +1,6 @@
-export const ENGINES = ["claude", "codex"] as const;
+export const ENGINES = ["claude", "codex", "gemini"] as const;
 export type Engine = (typeof ENGINES)[number];
-export const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex" };
+export const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
 
 export type Severity = "critical" | "high" | "medium" | "low";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];

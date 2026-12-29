@@ -12,6 +12,7 @@ import { sameSecret } from "@torii/shared/same-secret";
 import { ENGINES, type Engine, type RunnerEvent } from "@torii/shared";
 import { type Account, configOf, forget, homeOf, isAccount, jobFolder, prepare, separate, setUp, userOf } from "./accounts.ts";
 import { COMMANDS, STATUS } from "./engines.ts";
+import { relay } from "./relay.ts";
 
 // In Docker it comes in a file: other processes of this user can read a process's environment through
 // /proc, and that includes the commands Codex runs in its sandbox.
@@ -43,7 +44,7 @@ function as({ account, key }: Caller, engine: Engine) {
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(names.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))),
     HOME: homeOf(account), CLAUDE_CONFIG_DIR: configOf(account, "claude"), CODEX_HOME: configOf(account, "codex"),
-    // Codex takes its key another way, in `ready`.
+    // The others take their key another way, in `ready`.
     ...(key && engine === "claude" ? { ANTHROPIC_API_KEY: key } : {}),
   };
   return { env, ...userOf(account) };
@@ -51,7 +52,8 @@ function as({ account, key }: Caller, engine: Engine) {
 
 async function status(engine: Engine, caller: Caller): Promise<{ ready: boolean; detail: string }> {
   // It was checked when it was saved.
-  if (engine === "codex" && caller.key) return { ready: true, detail: "Using an API key" };
+  if (engine !== "claude" && caller.key) return { ready: true, detail: "Using an API key" };
+  if (engine === "gemini") return { ready: false, detail: "Not signed in" };
   await prepare(caller.account, engine);
   return new Promise((done) => {
     execFile(engine, STATUS[engine], { ...as(caller, engine), cwd: homeOf(caller.account), timeout: 12_000 }, (error) => {
@@ -141,8 +143,8 @@ function signInWithKey(user: ReturnType<typeof as>, key: string): Promise<void> 
 }
 
 const SCHEMA = "schema.json";
-/** How to run the CLI for one job. */
-async function ready(caller: Caller, engine: Engine, temp: string) {
+/** How to run the CLI for one job. `failed` is for what only shows on the way to the AI. */
+async function ready(caller: Caller, engine: Engine, temp: string, failed: (message: string, limited: boolean) => void) {
   const user = as(caller, engine);
   user.env.TMPDIR = temp;
   if (engine === "codex" && caller.key) {
@@ -151,7 +153,12 @@ async function ready(caller: Caller, engine: Engine, temp: string) {
     user.env.CODEX_HOME = temp;
     await signInWithKey(user, caller.key);
   }
-  return user;
+  if (engine !== "gemini") return { user, close() {} };
+  if (!caller.key) throw new Error("Gemini needs an API key.");
+  const { env, close } = await relay(caller.key, failed);
+  // It keeps the conversation in its home, so that is the folder of this job.
+  Object.assign(user.env, env, { HOME: temp, AGY_CLI_DISABLE_AUTO_UPDATE: "1", ANTIGRAVITY_DISABLE_TELEMETRY: "1" });
+  return { user, close };
 }
 
 /** What is running for each account. */
@@ -167,10 +174,12 @@ async function run(caller: Caller, req: IncomingMessage, res: ServerResponse) {
   const temp = await prepare(caller.account, engine).then(() => jobFolder(caller.account, SCHEMA, JSON.stringify(job.schema)));
   // It may hold a key, and what the CLI started can still be writing in it.
   const clean = () => void rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((e) => console.error("Could not remove the folder of a job:", e));
+  let fail = (_message: string, _limited: boolean) => {};
   let user: ReturnType<typeof as>;
-  try { user = await ready(caller, engine, temp); } catch (e) { clean(); throw e; }
+  let close: () => void;
+  try { ({ user, close } = await ready(caller, engine, temp, (message, limited) => fail(message, limited))); } catch (e) { clean(); throw e; }
   // The server gave up meanwhile.
-  if (res.destroyed) { clean(); return; }
+  if (res.destroyed) { close(); clean(); return; }
 
   res.writeHead(200, { "content-type": "application/x-ndjson" });
   const send = (event: RunnerEvent) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
@@ -187,11 +196,12 @@ async function run(caller: Caller, req: IncomingMessage, res: ServerResponse) {
   const finish = (event: RunnerEvent) => { if (!settled) { settled = true; send(event); } };
   const timer = setTimeout(() => { finish({ type: "error", message: `Stopped after ${timeoutMs / 60_000} minutes.` }); kill(); }, timeoutMs);
   res.on("close", kill);
+  fail = (message, limited) => { finish({ type: "error", message, limited }); kill(); };
 
   let stderr = "";
   child.stderr.setEncoding("utf8").on("data", (d: string) => { stderr = (stderr + d).slice(-4000); });
   child.stdin.on("error", () => { /* it exited early; the exit code tells why */ });
-  child.stdin.end(job.prompt);
+  child.stdin.end(command.input?.(job.prompt) ?? job.prompt);
   child.on("error", (e) => finish({ type: "error", message: `Could not start ${command.bin}: ${e.message}` }));
   createInterface({ input: child.stdout }).on("line", (line) => {
     let event: unknown;
@@ -205,6 +215,7 @@ async function run(caller: Caller, req: IncomingMessage, res: ServerResponse) {
     clearTimeout(timer);
     clearInterval(ping);
     res.end();
+    close();
     clean();
   });
 }

@@ -22,13 +22,22 @@ export class ApiKeys {
 
   async save(engine: Engine, key: string) {
     // Listing the models is free, and tells a good key from a bad one.
-    const [url, headers]: [string, Record<string, string>] = engine === "claude"
-      ? [`${this.#config.anthropicUrl}/v1/models?limit=1`, { "x-api-key": key, "anthropic-version": "2023-06-01" }]
-      : [`${this.#config.openaiUrl}/v1/models`, { authorization: `Bearer ${key}` }];
+    const { anthropicUrl, openaiUrl, geminiUrl } = this.#config;
+    const check: Record<Engine, [string, Record<string, string>]> = {
+      claude: [`${anthropicUrl}/v1/models?limit=1`, { "x-api-key": key, "anthropic-version": "2023-06-01" }],
+      codex: [`${openaiUrl}/v1/models`, { authorization: `Bearer ${key}` }],
+      gemini: [`${geminiUrl}/v1beta/models?pageSize=1`, { "x-goog-api-key": key }],
+    };
+    const [url, headers] = check[engine];
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    if (response?.status === 401) {
-      throw engine === "claude" ? new Refused("Anthropic refused this key. Copy it again from the Claude Console.")
-        : new Refused("OpenAI refused this key. Copy it again from the OpenAI Platform.");
+    // Google says 400 to a key that doesn't exist.
+    if (response?.status === 401 || (engine === "gemini" && response?.status === 400)) {
+      const refused: Record<Engine, () => Refused> = {
+        claude: () => new Refused("Anthropic refused this key. Copy it again from the Claude Console."),
+        codex: () => new Refused("OpenAI refused this key. Copy it again from the OpenAI Platform."),
+        gemini: () => new Refused("Google refused this key. Copy it again from Google AI Studio."),
+      };
+      throw refused[engine]();
     }
     if (!response?.ok) throw new Refused(`Could not check the key (${response?.status ?? "no answer"}). Nothing was saved.`);
     await this.#settings.set(`${engine}_key`, seal(this.#config.secretKey, key));

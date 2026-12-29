@@ -24,7 +24,7 @@ const PUBLIC = "http://torii.test";
 const RUNNER_PORT = 20_000 + (process.pid % 20_000);
 
 const sha = { base: "", head: "", fixed: "" };
-const github = { typed: "yes", login: "me", installed: ["acme/app"], tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true };
+const github = { typed: "yes", login: "me", installed: ["acme/app"], tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, geminiSpent: false };
 /** Everyone else on GitHub. Their tokens don't change. */
 const others: Record<string, { id: number; requested: number[] }> = { mallory: { id: 66, requested: [] }, bob: { id: 2, requested: [] } };
 const say = (author: string, body: string) => ({ author: { login: author }, body, createdAt: new Date().toISOString(), url: "https://x/c" });
@@ -46,6 +46,11 @@ const fake = createServer(async (req, res) => {
     return send({ access_token: `gh-token-${github.tokens}`, refresh_token: `refresh-${github.tokens}`, expires_in: github.lifetime });
   }
   if (url.pathname === "/v1/models") return send({}, req.headers["x-api-key"] === "sk-ant-api-good" || req.headers.authorization === "Bearer sk-openai-bob" ? 200 : 401);
+  if (url.pathname === "/v1beta/models") return req.headers["x-goog-api-key"] === "AIza-good" ? send({}) : send({ error: { code: 400, message: "API key not valid." } }, 400);
+  if (url.pathname.startsWith("/v1beta/models/")) {
+    if (req.headers["x-goog-api-key"] !== "AIza-good") return send({}, 403);
+    return github.geminiSpent ? send({ error: { code: 429, message: "You exceeded your current quota.", details: [{ quotaId: "RequestsPerDay" }] } }, 429) : send({});
+  }
   if (url.pathname === "/user/installations") return send({ installations: [{ id: 7, account: { login: "acme" }, repository_selection: "selected", html_url: "https://x/i", suspended_at: null, permissions: { contents: "read" } }] });
   if (url.pathname === "/user/installations/7/repositories") return send({ repositories: github.installed.map((full_name) => ({ full_name })) });
   const other = Object.keys(others).find((name) => req.headers.authorization === `Bearer token-of-${name}`);
@@ -166,7 +171,7 @@ beforeAll(async () => {
   globalThis.fetch = ((url: any, init: any) => realFetch(String(url).replace(`file://${dir}/login`, `${githubUrl}/login`), init)) as typeof fetch;
 
   runner = spawn(process.execPath, [join(import.meta.dirname, "../../runner/src/main.ts")], {
-    env: { PATH: `${join(import.meta.dirname, "bin")}:${process.env.PATH}`, HOME: dir, RUNNER_TOKEN: "runner-token", RUNNER_PORT: String(RUNNER_PORT), WORKSPACES_DIR: workspacesDir, ACCOUNTS_DIR: join(dir, "accounts"), CLAUDE_CODE_OAUTH_TOKEN: "of-the-owner" },
+    env: { PATH: `${join(import.meta.dirname, "bin")}:${process.env.PATH}`, HOME: dir, RUNNER_TOKEN: "runner-token", RUNNER_PORT: String(RUNNER_PORT), WORKSPACES_DIR: workspacesDir, ACCOUNTS_DIR: join(dir, "accounts"), GEMINI_API_URL: githubUrl, CLAUDE_CODE_OAUTH_TOKEN: "of-the-owner" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((r) => runner.stdout!.once("data", r));
@@ -178,8 +183,8 @@ beforeAll(async () => {
   config = {
     port: 0, publicUrl: PUBLIC, ownerLogin: "Me", secretKey: "s".repeat(32), databaseUrl: databaseUrl.href, workspacesDir,
     github: { webUrl: `file://${dir}`, apiUrl: githubUrl, app: { slug: "shared-app", clientId: "shared" } },
-    anthropicUrl: githubUrl, openaiUrl: githubUrl,
-    runners: { claude: runnerUrl, codex: runnerUrl }, runnerToken: "runner-token",
+    anthropicUrl: githubUrl, openaiUrl: githubUrl, geminiUrl: githubUrl,
+    runners: { claude: runnerUrl, codex: runnerUrl, gemini: runnerUrl }, runnerToken: "runner-token",
     pollSeconds: 60, followQuietMs: 0, includeTeams: false, webDir: "", maxReviews: 2, language: null,
     mail: { url: `smtp://127.0.0.1:${(mail.address() as AddressInfo).port}`, from: "Torii <torii@torii.test>" },
   };
@@ -469,6 +474,39 @@ test("an AI without usage left hands its steps to the other, until the usage is 
   await api.run.discard.mutate({ id: d.run.id });
 });
 
+test("Gemini reviews with a key that never reaches what reads the code", async () => {
+  const at = (name: string) => join(dir, "accounts", name);
+  const seen = () => JSON.parse(readFileSync(at("gemini-seen"), "utf8"));
+  const step = async (id: string) => {
+    await api.run.rerun.mutate({ id, node: "security", engine: "gemini" });
+    return (await reach(id, "waiting")).nodes.find((n: any) => n.nodeId === "security")!;
+  };
+  assert.deepEqual((({ ready, detail }) => [ready, detail])((await api.state.query()).engines.gemini), [false, "Not signed in"]);
+  await assert.rejects(api.engines.saveKey.mutate({ engine: "gemini", key: "AIza-bad" }), /Google refused this key/);
+  await api.engines.saveKey.mutate({ engine: "gemini", key: "AIza-good" });
+  assert.equal((await api.state.query()).engines.gemini.ready, true);
+
+  const { id } = (await reach(await request(180), "waiting")).run;
+  const done = await step(id);
+  assert.deepEqual([done.status, (done.output as any).findings[0].title], ["done", "From Gemini"]);
+  assert.deepEqual(seen().answers, [200, 403, 403, 403], "only its own calls to the model pass: no other password, web search or path");
+  assert.notEqual(seen().key, "AIza-good");
+  assert.match(seen().home, /\.jobs/);
+  assert.deepEqual(readdirSync(at(".jobs")), []);
+
+  writeFileSync(at("gemini-broken"), "");
+  assert.match((await step(id)).error!, /expected format/, "a success without an answer is a failure");
+  rmSync(at("gemini-broken"));
+
+  github.geminiSpent = true;
+  const moved = await step(id);
+  assert.equal(moved.status, "done", "without quota, another one does it");
+  assert.match((await api.state.query()).engines.gemini.limited!, /current quota/);
+  github.geminiSpent = false;
+  await api.engines.removeKey.mutate({ engine: "gemini" });
+  await api.run.discard.mutate({ id });
+});
+
 test("the user's own steps review, and a review in progress keeps the ones it started with", async () => {
   const { steps } = (await api.state.query()).flows.review;
   const own = { id: "new", type: "review" as const, label: " Slow  queries ", engine: "claude" as const, prompt: "Look for slow queries." };
@@ -743,7 +781,7 @@ test("each user has their own reviews, keys and folder, and reaches nothing of t
   assert.deepEqual(all.people!.map((p) => [p.login, p.isOwner, p.joined]), [["me", true, true], ["bob", false, true]]);
   await as(bob, async () => {
     const state = await api.state.query();
-    assert.deepEqual([state.login, state.runs, state.pulls, state.follows, state.people, state.keys], ["bob", [], [], [], null, { claude: null, codex: null }]);
+    assert.deepEqual([state.login, state.runs, state.pulls, state.follows, state.people, state.keys], ["bob", [], [], [], null, { claude: null, codex: null, gemini: null }]);
     assert.equal(state.engines.codex.ready, false, "the owner's ChatGPT is not his");
     const id = mine;
     const refused = await Promise.all([

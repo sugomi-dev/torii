@@ -1,6 +1,6 @@
 # torii
 
-Pull requests that ask for your review get one from Claude Code and Codex first. You watch it run on a
+Pull requests that ask for your review get one from Claude Code, Codex or Gemini first. You watch it run on a
 graph, discuss the findings with the AI, and decide what goes to GitHub, under your name.
 
 ```
@@ -33,13 +33,16 @@ You need Docker with Compose, and a domain if it runs on a VPS.
 3. Click **Sign in with GitHub** and type the code on GitHub. This uses the app
    [Torii by Sugomi](https://github.com/apps/torii-by-sugomi).
 4. In **Settings**, install it on the repositories you choose.
-5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
-   In **Flow** you choose the steps, what each one looks for and who does it; if that one is not connected or has no usage left, the other does it.
+5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the others.
+   In **Flow** you choose the steps, what each one looks for and who does it; if that one is not connected or has no usage left, another does it.
    Each one takes an API key. As the owner, you can also use your own plans:
    - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
      points to your own computer: paste its address in the settings to finish.
    - **Claude Code:** sign in to it on the server with
      `docker compose exec claude claude auth login`.
+
+   Gemini takes only an API key, from [Google AI Studio](https://aistudio.google.com/apikey). For private code, use one of a project with billing
+   on: with the free quota, Google can use what it receives to improve its products, and people may read it.
 
 Requests that were already waiting are listed with a **Review** button; from then on, new ones start on
 their own.
@@ -65,14 +68,14 @@ ordinary, individual use. Read [their terms](https://code.claude.com/docs/en/leg
 choosing a subscription.
 
 **Organizations.** Install the app on each one. If you are not an owner, GitHub sends them the request. The
-code under review is sent to Anthropic and OpenAI, so check that you are allowed to do that.
+code under review is sent to Anthropic, OpenAI or Google, whichever you connect, so check that you are allowed to do that.
 
 **A GitHub App of your own.** To not depend on Torii by Sugomi, create an app on GitHub with **Device Flow** on,
 no webhook, and these repository permissions: pull requests (read and write) and contents (read only). Then set
 `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_SLUG`.
 
 **Starting over.** If you lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
-`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key', 'codex_key')"`
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key', 'codex_key', 'gemini_key')"`
 (with your own database, run that `DELETE` there)
 
 ## Security
@@ -88,6 +91,9 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
   profile that hides the rest of the disk, its own credentials included. That sandbox needs namespaces
   Docker blocks by default, so the `codex` container runs with `seccomp=unconfined` and `apparmor=unconfined`,
   and what Codex runs has no capabilities.
+- Gemini runs in Google's Antigravity CLI, in a container like the one of Codex. The commands it runs see only the workspace, can't write and
+  have no network. They could read the API key in its environment, so the runner keeps the key and gives the CLI a password that
+  works only for that job. Web search is refused.
 - The GitHub App can read code and pull requests and write reviews, only on the repositories you chose. Only
   `OWNER_LOGIN` and who they invite can sign in.
 - Torii by Sugomi is shared: your tokens stay in your installation, but whoever maintains the app holds its
@@ -127,7 +133,7 @@ The tests tell you if a text is missing.
 |---|---|
 | `apps/web` | The panel: Vite, React, React Flow |
 | `apps/server` | tRPC API, GitHub, and the executor that walks the graph: Node, Hono, Postgres |
-| `apps/runner` | Runs the Claude Code and Codex CLIs. The only part with access to them |
+| `apps/runner` | Runs the Claude Code, Codex and Antigravity (Gemini) CLIs. The only part with access to them |
 | `packages/shared` | Types used by all of them |
 | `infra` | The Dockerfile, and one compose file for each: production, Coolify and development |
 

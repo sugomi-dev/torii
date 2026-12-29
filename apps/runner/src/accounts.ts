@@ -10,7 +10,7 @@ export const isAccount = (name: unknown): name is Account => typeof name === "st
 const root = resolve(process.env.ACCOUNTS_DIR ?? join(import.meta.dirname, "../../../data/accounts"));
 /** What each job needs while it runs. Outside the homes, where only root can add or rename. */
 const jobs = join(root, ".jobs");
-const FOLDER: Record<Engine, string> = { claude: ".claude", codex: ".codex" };
+const FOLDER: Record<Engine, string> = { claude: ".claude", codex: ".codex", gemini: ".gemini" };
 /** Away from the ids the system and the image use. */
 const FIRST_UID = 20_000;
 

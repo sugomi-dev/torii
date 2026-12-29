@@ -39,7 +39,9 @@ export function App() {
   // Anything else in the address is a section of the landing page.
   if (isSignedOut(error)) return id && /^(signin|settings|flow|[0-9a-f-]{36})$/.test(id) ? <SignIn /> : <Landing />;
   if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
-  const missing = ENGINES.filter((e) => !state.engines[e].ready);
+  // One nobody chose is not missing.
+  const used = ENGINES.filter((e) => state.engines[e].ready || Object.values(state.flows).some((f) => f.steps.some((s) => s.engine === e)));
+  const missing = used.filter((e) => !state.engines[e].ready);
   const limited = ENGINES.filter((e) => state.engines[e].limited);
   const settings = id === "settings";
   const flow = id === "flow";
@@ -54,7 +56,7 @@ export function App() {
       <header>
         <a href="#" className="home-link" aria-label={t("home.homeLink")}><Logo /></a>
         <div className="row">
-          {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].limited ? "waiting" : state.engines[e].ready ? "done" : "failed"}`} />{state.engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
+          {used.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].limited ? "waiting" : state.engines[e].ready ? "done" : "failed"}`} />{state.engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
           <span className="small soft">{state.login}</span>
           <a className="button quiet" href="#flow" aria-current={flow ? "page" : undefined}>{t("flow.title")}</a>
           <a className="button quiet" href="#settings" aria-current={settings ? "page" : undefined}>{t("settings.title")}</a>

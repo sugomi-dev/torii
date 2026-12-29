@@ -49,3 +49,15 @@ COPY apps/runner/src apps/runner/src
 ENV NODE_ENV=production WORKSPACES_DIR=/workspaces RUNNER_HOST=0.0.0.0 \
   ACCOUNTS_DIR=/accounts CLAUDE_CONFIG_DIR=/accounts/owner/.claude CODEX_HOME=/accounts/owner/.codex DISABLE_AUTOUPDATER=1
 CMD ["node", "apps/runner/src/main.ts"]
+
+# Apart because its CLI is big. Google publishes it as a file: the versions and their sha512 are in
+# https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json (and linux_arm64.json).
+FROM node:24-slim AS agy
+ADD https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.5-6320729260687360/linux-x64/cli_linux_x64.tar.gz /amd64.tar.gz
+ADD https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.5-6320729260687360/linux-arm/cli_linux_arm64.tar.gz /arm64.tar.gz
+RUN echo "3b9749fb83e1b10b22aa168449467d417b216a1dac595d574453f86c7f8022c46004381f9d5bf8898b44dd5bbc6cbacc9abc3c4b338dbcafb02f4962f36bb1f8  /amd64.tar.gz" | sha512sum -c - \
+  && echo "e9133262ff02b247489eca683d912334033875cc86e59300fcaa237b84696d7b66de345a69abdec01fa15a7fd4876abbd4d87347f06a8128ff891e89c664984e  /arm64.tar.gz" | sha512sum -c - \
+  && tar -xzf "/$(dpkg --print-architecture).tar.gz" -C / antigravity && install -m 755 /antigravity /agy
+
+FROM runner AS runner-gemini
+COPY --from=agy /agy /usr/local/bin/agy

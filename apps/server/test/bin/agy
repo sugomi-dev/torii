@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const { message } = JSON.parse(readFileSync(0, "utf8"));
+const out = (e) => console.log(JSON.stringify(e));
+const base = `${process.env.GOOGLE_GEMINI_BASE_URL}/v1beta/models`;
+const ask = async (path, body = {}, key = process.env.GEMINI_API_KEY) =>
+  (await fetch(`${base}/${path}`, { method: "POST", headers: { "x-goog-api-key": key }, body: JSON.stringify(body) })).status;
+const model = "gemini-4-neon:streamGenerateContent?alt=sse";
+const seen = {
+  home: process.env.HOME, key: process.env.GEMINI_API_KEY, prompt: message.content.length > 0,
+  answers: [await ask(model), await ask(model, {}, "another"), await ask(model, { tools: [{ googleSearch: {} }] }), await ask("../files")],
+};
+writeFileSync(`${process.env.HOME}/../../gemini-seen`, JSON.stringify(seen));
+if (seen.answers[0] === 429) await new Promise((r) => setTimeout(r, 60_000)); // like the real one, which goes on trying
+out({ event: "step_update", step_update: { step_type: "tool", state: "DONE", tool_name: "run_command", tool_info: { parameters: { CommandLine: "cat diff.patch" } } } });
+const broken = existsSync(`${process.env.HOME}/../../gemini-broken`);
+out({ event: "result", result: { status: "SUCCESS", ...(broken ? {} : { structured_output: { summary: "ok", findings: [{ path: "sum.js", line: 2, severity: "medium", title: "From Gemini", body: "Third opinion." }] } }), usage: { input_tokens: 5, output_tokens: 1, thinking_tokens: 2 } } });

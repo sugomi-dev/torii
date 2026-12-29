@@ -10,6 +10,7 @@ const CLAUDE_LOGIN = `docker compose ${import.meta.env.DEV ? "-f infra/docker-co
 const KEYS: Record<Engine, { page: string; looks: string }> = {
   claude: { page: "https://platform.claude.com/settings/keys", looks: "sk-ant-api…" },
   codex: { page: "https://platform.openai.com/api-keys", looks: "sk-…" },
+  gemini: { page: "https://aistudio.google.com/apikey", looks: "AIza…" },
 };
 
 function ApiKey({ engine, state, act }: { engine: Engine; state: AppState; act: Act }) {
@@ -101,6 +102,7 @@ function EngineSection({ engine, state, children }: { engine: Engine; state: App
 
 /** The AIs, each with the account of who is signed in. */
 export function Engines({ state, act }: { state: AppState; act: Act }) {
+  const { t } = useTranslation();
   const isOwner = !!state.people;
   return (
     <>
@@ -111,6 +113,10 @@ export function Engines({ state, act }: { state: AppState; act: Act }) {
       <EngineSection engine="codex" state={state}>
         {isOwner && !state.keys.codex && <ChatGPT ready={state.engines.codex.ready} act={act} />}
         <ApiKey engine="codex" state={state} act={act} />
+      </EngineSection>
+      <EngineSection engine="gemini" state={state}>
+        <p className="soft">{t("settings.gemini.paid")}</p>
+        <ApiKey engine="gemini" state={state} act={act} />
       </EngineSection>
     </>
   );

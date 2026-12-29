@@ -28,6 +28,7 @@ services:
       RUNNER_TOKEN: ${SERVICE_HEX_64_RUNNERTOKEN}
       CLAUDE_RUNNER_URL: http://claude:4000
       CODEX_RUNNER_URL: http://codex:4000
+      GEMINI_RUNNER_URL: http://gemini:4000
       POLL_SECONDS: ${POLL_SECONDS:-60}
       FOLLOW_UP_MINUTES: ${FOLLOW_UP_MINUTES:-5}
       GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
@@ -79,6 +80,25 @@ services:
     volumes: ["workspaces:/workspaces:ro", "codex-home:/accounts"]
     secrets: [runner_token]
 
+  gemini:
+    build: { context: .., dockerfile: infra/Dockerfile, target: runner-gemini }
+    init: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: *as-each-account
+    # Its CLI builds a sandbox too.
+    security_opt: ["no-new-privileges:true", "seccomp=unconfined", "apparmor=unconfined"]
+    mem_limit: 2g
+    pids_limit: 512
+    environment:
+      <<: *hidden
+      ANTHROPIC_API_KEY: hidden
+      RUNNER_ENGINES: gemini
+      RUNNER_TOKEN_FILE: /run/secrets/runner_token
+      REVIEW_TIMEOUT_MINUTES: ${REVIEW_TIMEOUT_MINUTES:-20}
+    volumes: ["workspaces:/workspaces:ro", "gemini-home:/accounts"]
+    secrets: [runner_token]
+
 networks:
   coolify: { external: true }
 
@@ -89,3 +109,4 @@ volumes:
   workspaces:
   claude-home:
   codex-home:
+  gemini-home:

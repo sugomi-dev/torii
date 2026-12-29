@@ -39,9 +39,11 @@ export function loadConfig() {
     },
     openaiUrl: process.env.OPENAI_API_URL ?? "https://api.openai.com",
     anthropicUrl: process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com",
+    geminiUrl: process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com",
     runners: {
       claude: process.env.CLAUDE_RUNNER_URL ?? "http://127.0.0.1:4000",
       codex: process.env.CODEX_RUNNER_URL ?? "http://127.0.0.1:4000",
+      gemini: process.env.GEMINI_RUNNER_URL ?? "http://127.0.0.1:4000",
     },
     runnerToken: required("RUNNER_TOKEN"),
     pollSeconds: Math.max(15, Number(process.env.POLL_SECONDS ?? 60)),

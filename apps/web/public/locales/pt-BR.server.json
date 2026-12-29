@@ -60,6 +60,8 @@
   "That is not the address of the last page.": "Esse não é o endereço da última página.",
   "This sign-in expired. Start again.": "Este login expirou. Comece de novo.",
   "Codex refused it: {{reason}}": "O Codex recusou: {{reason}}",
+  "Google refused this key. Copy it again from Google AI Studio.": "O Google recusou esta chave. Copie de novo no Google AI Studio.",
+  "Gemini did not answer in the expected format.": "O Gemini não respondeu no formato esperado.",
   "Codex did not answer in the expected format.": "O Codex não respondeu no formato esperado.",
   "The reviewer's answer has no list of findings.": "A resposta do revisor não tem uma lista de pontos.",
   "Stopped after {{minutes}} minutes.": "Interrompido após {{minutes}} minutos.",

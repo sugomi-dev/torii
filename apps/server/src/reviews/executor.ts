@@ -72,7 +72,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     return free.length ? free : ready;
   }
 
-  /** Asks an AI, and the other one if this one runs out of usage. `moving` is called before that. */
+  /** Asks an AI, and another one if this one runs out of usage. `moving` is called before that. */
   async #ask(job: Job, log: (kind: LogLine["kind"], text: string) => void, signal: AbortSignal, moving: (to: Engine) => Promise<void>) {
     const { runners } = this.#d;
     try { return await runners.run(job, log, signal); } catch (e) {

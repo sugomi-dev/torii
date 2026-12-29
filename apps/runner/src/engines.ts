@@ -5,6 +5,8 @@ type Log = (kind: LogLine["kind"], text: string) => void;
 export interface Command {
   bin: string;
   args: string[];
+  /** How the CLI wants the prompt, when it is not as it is. */
+  input?: (prompt: string) => string;
   /** Reads one line of the CLI's output. Returns the result when it arrives. */
   parse: (event: any, log: Log) => { output: unknown; usage: Usage } | { error: string; limited?: boolean } | null;
 }
@@ -82,8 +84,46 @@ function codex(_schema: unknown, schemaPath: string, model?: string): Command {
   };
 }
 
+/**
+ * Google's Antigravity CLI. It searches through shell commands, in its own sandbox: no network, nothing can be written, and only
+ * the workspace is there. Its file tool is another matter: it stops the job when it is asked for something outside, and
+ * the rules below say no before that. `/proc` can't be one of them, because the sandbox needs it.
+ */
+function gemini(schema: unknown, _schemaPath: string, model?: string): Command {
+  const settings = {
+    modelProvider: "gemini", agentMode: "", toolPermission: "proceed-in-sandbox", enableTerminalSandbox: true,
+    permissions: { deny: ["write_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)", ...["/accounts", "/app", "/run", "/root", "/home"].map((dir) => `read_file(${dir})`)] },
+  };
+  return {
+    bin: "agy",
+    args: ["--no-server", "--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands",
+      "--settings", JSON.stringify(settings), "--json-schema", JSON.stringify(schema), ...(model ? ["--model", model] : [])],
+    input: (prompt) => `${JSON.stringify({ event: "user", message: { content: prompt } })}\n`,
+    parse(event, log) {
+      const step = event.step_update;
+      if (event.event === "step_update" && step?.step_type === "tool" && step.tool_name !== "finish") {
+        const { parameters: p = {}, error } = step.tool_info ?? {};
+        if (step.state === "DONE") log("tool", p.CommandLine ?? [step.tool_name, p.Path].filter(Boolean).join(" "));
+        else if (step.state === "ERROR") log("warn", `${step.tool_name}: ${error?.message ?? "failed"}`);
+      } else if (event.event === "result") {
+        const r = event.result ?? {};
+        if (r.status !== "SUCCESS") {
+          const message: string = r.error || `Gemini stopped: ${r.status}`;
+          return { error: message, limited: OUT_OF_USAGE.test(message) };
+        }
+        // It also says SUCCESS when it gave up on the format, or when it was stopped for reading outside the workspace.
+        if (r.structured_output == null) return { error: "Gemini did not answer in the expected format." };
+        const u = r.usage ?? {};
+        return { output: r.structured_output, usage: { inputTokens: u.input_tokens ?? 0, outputTokens: (u.output_tokens ?? 0) + (u.thinking_tokens ?? 0), costUsd: null } };
+      }
+      return null;
+    },
+  };
+}
+
 /** What the CLIs say when the account ran out: a plan's limit, or an API key without credits. */
 const OUT_OF_USAGE = /usage limit|(hit|reached) your .{0,30}limit|credit balance is too low|exceeded your current quota/i;
 
-export const COMMANDS: Record<Engine, typeof claude> = { claude, codex };
-export const STATUS: Record<Engine, string[]> = { claude: ["auth", "status"], codex: ["login", "status"] };
+export const COMMANDS: Record<Engine, typeof claude> = { claude, codex, gemini };
+/** Gemini is not here: it only works with a key. */
+export const STATUS: Record<Exclude<Engine, "gemini">, string[]> = { claude: ["auth", "status"], codex: ["login", "status"] };
