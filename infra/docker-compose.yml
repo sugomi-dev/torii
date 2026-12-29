@@ -53,8 +53,8 @@ services:
 
   codex:
     <<: *runner
-    # Codex builds its own sandbox, and Docker's default seccomp profile blocks the namespaces it needs.
-    security_opt: ["no-new-privileges:true", "seccomp=unconfined"]
+    # Codex builds its own sandbox, and Docker's default seccomp and AppArmor profiles block what it needs.
+    security_opt: ["no-new-privileges:true", "seccomp=unconfined", "apparmor=unconfined"]
     environment:
       RUNNER_ENGINES: codex
       RUNNER_TOKEN_FILE: /run/secrets/runner_token

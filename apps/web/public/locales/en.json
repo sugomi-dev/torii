@@ -27,10 +27,16 @@
   },
   "welcome": {
     "intro": "Pull requests that ask for your review get one here first. You decide what goes to GitHub.",
-    "create": "First, create a GitHub App of your own. Sign in to GitHub as <b>{{owner}}</b> and confirm. It can only:",
+    "about": "Sign in to GitHub as <b>{{owner}}</b>, with the app Torii by Sugomi. It can only:",
     "canReview": "read pull requests and post reviews",
     "canRead": "read code, never change it",
-    "choose": "You choose the repositories it can reach.",
+    "choose": "After that, install it on the repositories you choose.",
+    "typeCode": "Type this code on GitHub:",
+    "copy": "Copy",
+    "openGitHub": "Open GitHub",
+    "waiting": "This page continues by itself when you finish there.",
+    "own": "Use a GitHub App of your own",
+    "whyOwn": "Whoever maintains Torii by Sugomi holds its key, which reaches the repositories where it is installed. With an app of your own, only you hold it.",
     "createButton": "Create the GitHub App",
     "signIn": "Sign in with GitHub",
     "errors": {"owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again.", "app": "GitHub did not finish creating the app. Try again."}

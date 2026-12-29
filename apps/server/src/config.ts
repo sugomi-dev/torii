@@ -26,6 +26,8 @@ export function loadConfig() {
     github: {
       webUrl: process.env.GITHUB_WEB_URL ?? "https://github.com",
       apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
+      /** "Torii by Sugomi", the app of every installation that didn't create its own. Both values are public. */
+      app: { slug: "torii-by-sugomi", clientId: "Iv23liZU9WXKUl4B1ynd" },
     },
     anthropicUrl: process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com",
     runners: {

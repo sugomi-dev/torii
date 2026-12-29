@@ -32,8 +32,10 @@ You need Docker with Compose, and a domain if it runs on a VPS.
      take `postgres` out of `COMPOSE_PROFILES`. Torii creates its tables by itself, in an empty database.
    - **HTTPS:** add `https` to `COMPOSE_PROFILES`, and Caddy gets the certificate for your domain.
 2. Start it with `docker compose up -d` and open the address in `PUBLIC_URL`.
-3. Click **Create the GitHub App**. GitHub shows the app already filled in: confirm, and sign in.
-4. Choose the repositories it can reach.
+3. Click **Sign in with GitHub** and type the code on GitHub. This uses the app
+   [Torii by Sugomi](https://github.com/apps/torii-by-sugomi). To not depend on it, open **Use a GitHub App of
+   your own** on that page: GitHub shows one already filled in.
+4. In **Settings**, install it on the repositories you choose.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
    You can also choose who does each step; if that one is not connected, the other does it.
    - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
@@ -47,7 +49,8 @@ their own.
 **Coolify.** Create a Postgres, then an application from the repository with the Docker Compose build pack, the
 base directory `/infra` and the file `/docker-compose.coolify.yml`. Set `DATABASE_URL` (the internal URL of that Postgres), `PUBLIC_URL` and `OWNER_LOGIN`, and give the
 `server` service your domain with port 3000: `https://torii.example.com:3000`. Leave **Connect to predefined network** off:
-only the server should reach the databases. To sign in to Claude Code, use the terminal of the `claude` container.
+only the server should reach the databases. Before the first deploy, take **Build time** off
+`DATABASE_URL`, `ANTHROPIC_API_KEY` and the two `SERVICE_HEX_*`, or their values end up in the images. To sign in to Claude Code, use the terminal of the `claude` container.
 
 **About Claude accounts.** Torii runs the official Claude Code and never sees the credentials of a subscription:
 you sign in to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
@@ -57,7 +60,7 @@ choosing a subscription.
 **Organizations.** Install the app on each one. If you are not an owner, GitHub sends them the request. The
 code under review is sent to Anthropic and OpenAI, so check that you are allowed to do that.
 
-**Starting over.** If you delete the app on GitHub or lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
+**Starting over.** If you delete your own app on GitHub or lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
 `docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('app', 'account', 'claude_key')"`
 (with your own database, run that `DELETE` there)
 
@@ -70,10 +73,14 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
   is executed. Symlinks are turned into plain files.
 - Claude Code gets only its read and search tools, kept inside that folder. Codex runs under a permission
   profile that hides the rest of the disk, its own credentials included. That sandbox needs namespaces
-  Docker blocks by default, so the `codex` container runs with `seccomp=unconfined`, without capabilities.
-- The GitHub App is yours, not shared with other installations. It can read code and pull requests and write
-  reviews, only on the repositories you chose. It is public because GitHub doesn't let a private app be
-  installed on organizations; only `OWNER_LOGIN` can sign in.
+  Docker blocks by default, so the `codex` container runs with `seccomp=unconfined` and `apparmor=unconfined`,
+  without capabilities.
+- The GitHub App can read code and pull requests and write reviews, only on the repositories you chose. Only
+  `OWNER_LOGIN` can sign in.
+- Torii by Sugomi is shared: your tokens stay in your installation, but whoever maintains the app holds its
+  private key, and with it could do the same on every repository where it is installed. With an app of your own,
+  only you hold that key.
+- Only type on GitHub a code that your own Torii is showing you. Whoever sent you one would sign in as you.
 - Its tokens last 8 hours and are renewed. Those tokens and your Anthropic API key are encrypted in the
   database with `SECRET_KEY`.
 

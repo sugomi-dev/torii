@@ -27,10 +27,16 @@
   },
   "welcome": {
     "intro": "As PRs que pedem a sua review passam por uma aqui primeiro. Você decide o que vai para o GitHub.",
-    "create": "Primeiro, crie um GitHub App só seu. Entre no GitHub como <b>{{owner}}</b> e confirme. Ele só pode:",
+    "about": "Entre no GitHub como <b>{{owner}}</b>, com o app Torii by Sugomi. Ele só pode:",
     "canReview": "ler PRs e publicar reviews",
     "canRead": "ler o código, nunca alterar",
-    "choose": "Você escolhe os repositórios que ele alcança.",
+    "choose": "Depois, instale nos repositórios que você escolher.",
+    "typeCode": "Digite este código no GitHub:",
+    "copy": "Copiar",
+    "openGitHub": "Abrir o GitHub",
+    "waiting": "Esta página continua sozinha quando você terminar lá.",
+    "own": "Usar um GitHub App só seu",
+    "whyOwn": "Quem mantém o Torii by Sugomi tem a chave dele, que alcança os repositórios onde ele está instalado. Com um app seu, só você tem a chave.",
     "createButton": "Criar o GitHub App",
     "signIn": "Entrar com o GitHub",
     "errors": {"owner": "Esse usuário do GitHub não é o dono deste Torii.", "signin": "O login não foi concluído. Tente de novo.", "app": "O GitHub não concluiu a criação do app. Tente de novo."}

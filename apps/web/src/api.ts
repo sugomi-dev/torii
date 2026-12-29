@@ -44,6 +44,15 @@ export function useServerEvents(active: boolean) {
   }, [active]);
 }
 
+/** The sign-in by code, which is outside tRPC because it sets cookies. */
+async function post<T>(path: string): Promise<T> {
+  const response = await fetch(path, { method: "POST" });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
+}
+export const startSignIn = () => post<{ code: string; url: string; interval: number }>("/auth/code");
+export const checkSignIn = () => post<{ result: "ok" | "owner" | "signin" | "pending"; interval?: number }>("/auth/code/check");
+
 export const useSetup = () => useQuery(trpc.setup.queryOptions());
 export const useAppState = () => useQuery(trpc.state.queryOptions());
 export const useRun = (id: string) => useQuery(trpc.run.get.queryOptions({ id }));

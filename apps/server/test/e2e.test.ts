@@ -22,7 +22,7 @@ const PUBLIC = "http://torii.test";
 const RUNNER_PORT = 20_000 + (process.pid % 20_000);
 
 const sha = { base: "", head: "", fixed: "" };
-const github = { login: "me", tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true };
+const github = { typed: "no", login: "me", tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true };
 const say = (author: string, body: string) => ({ author: { login: author }, body, createdAt: new Date().toISOString(), url: "https://x/c" });
 const fake = createServer(async (req, res) => {
   let raw = "";
@@ -31,8 +31,16 @@ const fake = createServer(async (req, res) => {
   const send = (body: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   const n = Number(/\/pulls\/(\d+)/.exec(url.pathname)?.[1]);
   if (url.pathname === "/app-manifests/made/conversions") return send({ slug: "torii-me", client_id: "id", client_secret: "secret", owner: { login: github.login } }, 201);
+  if (url.pathname === "/login/device/code") return send(JSON.parse(raw).client_id === "shared" ? { device_code: "device", user_code: "ABCD-1234", verification_uri: "https://x/device", expires_in: 900, interval: 5 } : { error: "device_flow_disabled" });
   if (url.pathname === "/login/oauth/access_token") {
     const body = JSON.parse(raw);
+    if (body.client_id === "shared") {
+      if (body.client_secret !== undefined) return send({ error: "incorrect_client_credentials" });
+      if (body.device_code === "device" && github.typed !== "yes") return send(github.typed === "early" ? { error: "slow_down", interval: 10 } : { error: "authorization_pending" });
+      if (body.device_code !== "device" && body.refresh_token !== `refresh-${github.tokens}`) return send({ error: "bad_refresh_token" });
+      github.tokens++;
+      return send({ access_token: `gh-token-${github.tokens}`, refresh_token: `refresh-${github.tokens}`, expires_in: github.lifetime });
+    }
     if (body.client_secret !== "secret" || (body.grant_type && body.refresh_token !== `refresh-${github.tokens}`)) return send({ error: "bad_refresh_token" });
     // Like GitHub, a new pair kills the old one.
     github.tokens++;
@@ -139,7 +147,7 @@ beforeAll(async () => {
   const runnerUrl = `http://127.0.0.1:${RUNNER_PORT}`;
   config = {
     port: 0, publicUrl: PUBLIC, ownerLogin: "Me", secretKey: "s".repeat(32), databaseUrl: databaseUrl.href, workspacesDir,
-    github: { webUrl: `file://${dir}`, apiUrl: githubUrl },
+    github: { webUrl: `file://${dir}`, apiUrl: githubUrl, app: { slug: "shared-app", clientId: "shared" } },
     anthropicUrl: githubUrl,
     runners: { claude: runnerUrl, codex: runnerUrl }, runnerToken: "runner-token",
     pollSeconds: 60, followQuietMs: 0, includeTeams: false, webDir: "", maxReviews: 2, language: null,
@@ -156,6 +164,43 @@ afterAll(async () => {
   await admin.unsafe(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.end();
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("the shared app signs in by code, without a secret", async () => {
+  const post = (path: string, cookie = "", from = PUBLIC) => torii.app.request(path, { method: "POST", headers: { origin: from, cookie } });
+  assert.equal((await post("/auth/code", "", "http://evil.test")).status, 403);
+  const begin = async () => {
+    const started = await post("/auth/code");
+    const text = await started.text();
+    assert.deepEqual(JSON.parse(text), { code: "ABCD-1234", url: "https://x/device", interval: 5 }, "what identifies the browser is only in its cookie");
+    assert.match(started.headers.get("set-cookie")!, /HttpOnly/);
+    return started.headers.get("set-cookie")!.split(";")[0]!;
+  };
+  const check = async (cookie: string) => { const r = await post("/auth/code/check", cookie); return { ...(await r.json() as object), cookie: /torii_session=[^;]+/.exec(r.headers.getSetCookie().join())?.[0] }; };
+  const cookie = await begin();
+  assert.deepEqual(await check(cookie), { result: "pending", cookie: undefined });
+  github.typed = "early";
+  assert.deepEqual(await check(cookie), { result: "pending", interval: 10, cookie: undefined });
+  github.typed = "yes";
+  assert.deepEqual(await check(""), { result: "signin", cookie: undefined }, "another browser gets nothing");
+  assert.deepEqual(await check("torii_code=forged"), { result: "signin", cookie: undefined });
+  github.login = "mallory";
+  assert.deepEqual(await check(cookie), { result: "owner", cookie: undefined });
+  github.login = "me";
+  github.requested = [1];
+  github.lifetime = 60;
+  const answer = await check(await begin());
+  assert.equal(answer.cookie?.startsWith("torii_session="), true);
+  session = answer.cookie!;
+  const state = await api.state.query();
+  assert.deepEqual([state.login, state.appUrl], ["me", null]);
+  assert.match(state.installUrl, /\/apps\/shared-app\/installations\/new$/);
+  // The token is about to expire, and is renewed without a secret too.
+  const before = github.tokens;
+  github.lifetime = 28_800;
+  assert.equal((await torii.accounts.get())!.token, `gh-token-${before + 1}`);
+  await api.logout.mutate();
+  session = "";
 });
 
 test("only the owner signs in, and only from the same browser and origin", async () => {

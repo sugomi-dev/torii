@@ -4,8 +4,8 @@ import { GitHub, GitHubError } from "./github.ts";
 import { Refused } from "./refused.ts";
 import { open, seal } from "./secrets.ts";
 
-/** The GitHub App this installation created for itself. */
-interface App { slug: string; clientId: string; clientSecret: string }
+/** Only an app this installation created for itself has a secret. */
+interface App { slug: string; clientId: string; clientSecret: string | null }
 interface Grant { clientId: string; login: string; token: string; expiresAt: number | null; refreshToken: string | null }
 
 export interface Account { login: string; token: string; github: GitHub }
@@ -27,11 +27,13 @@ export class Accounts {
   }
   #seal(value: unknown) { return seal(this.#config.secretKey, JSON.stringify(value)); }
 
-  app() { return this.#read<App>("app"); }
+  /** The app this installation created for itself, if it did. */
+  ownApp() { return this.#read<App>("app"); }
+  async app(): Promise<App> { return (await this.ownApp()) ?? { ...this.#config.github.app, clientSecret: null }; }
 
   /** Renaming the app on GitHub changes its address. */
   async setSlug(slug: string) {
-    const app = await this.app();
+    const app = await this.ownApp();
     if (app && app.slug !== slug) await this.#store.setSetting("app", this.#seal({ ...app, slug }));
   }
 
@@ -54,8 +56,8 @@ export class Accounts {
   }
 
   /**
-   * Finishes the creation of the app. Anyone can reach this before the setup is done, so what counts is
-   * who owns the app: nobody else can create one that belongs to OWNER_LOGIN.
+   * Finishes the creation of the app. Anyone can reach this, so what counts is who owns the app: nobody
+   * else can create one that belongs to OWNER_LOGIN.
    */
   async createApp(code: string): Promise<"ok" | "owner"> {
     const made = await new GitHub(this.#config.github.apiUrl).convertManifest(code);
@@ -65,8 +67,9 @@ export class Accounts {
     return "ok";
   }
 
+  /** Null with the shared app: GitHub would want its secret, which can't be given to every installation. */
   async signInUrl(state: string): Promise<string | null> {
-    const app = await this.app();
+    const app = await this.ownApp();
     // offline_access asks for a token that expires, whatever the app's settings. It grants nothing else.
     return app && `${this.#config.github.webUrl}/login/oauth/authorize?${new URLSearchParams({
       client_id: app.clientId, redirect_uri: `${this.#config.publicUrl}/auth/callback`, scope: "offline_access", state, allow_signup: "false",
@@ -74,9 +77,38 @@ export class Accounts {
   }
 
   async signIn(code: string): Promise<"ok" | "owner" | "signin"> {
-    const app = await this.app();
+    const app = await this.ownApp();
     if (!app) return "signin";
-    const answer = await this.#token(app, { code, redirect_uri: `${this.#config.publicUrl}/auth/callback` });
+    return this.#finish(app, await this.#token(app, { code, redirect_uri: `${this.#config.publicUrl}/auth/callback` }));
+  }
+
+  /**
+   * The sign-in that needs no secret: the user types `code` on GitHub. `pending` is for the browser that
+   * asked to keep, so only that one gets in.
+   */
+  async startCode() {
+    const app = await this.app();
+    const answer = await this.#post("/login/device/code", { client_id: app.clientId, scope: "offline_access" });
+    if (!answer.device_code) throw new Error(`GitHub refused to start the sign-in: ${answer.error}`);
+    return {
+      code: String(answer.user_code), url: String(answer.verification_uri), interval: Number(answer.interval), expiresIn: Number(answer.expires_in),
+      pending: this.#seal({ clientId: app.clientId, deviceCode: answer.device_code }),
+    };
+  }
+
+  /** `interval`: GitHub wants this many seconds between questions from now on. */
+  async checkCode(pending: string): Promise<{ result: "ok" | "owner" | "signin" | "pending"; interval?: number }> {
+    const app = await this.app();
+    let started: { clientId: string; deviceCode: string };
+    try { started = JSON.parse(open(this.#config.secretKey, pending)); } catch { return { result: "signin" }; }
+    if (started.clientId !== app.clientId) return { result: "signin" };
+    const answer = await this.#token(app, { grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: started.deviceCode });
+    if (answer.error === "authorization_pending") return { result: "pending" };
+    if (answer.error === "slow_down") return { result: "pending", interval: Number(answer.interval) || 10 };
+    return { result: await this.#finish(app, answer) };
+  }
+
+  async #finish(app: App, answer: any): Promise<"ok" | "owner" | "signin"> {
     if (!answer.access_token) return "signin";
     const login = await new GitHub(this.#config.github.apiUrl, answer.access_token).login();
     if (login.toLowerCase() !== this.#config.ownerLogin.toLowerCase()) return "owner";
@@ -86,7 +118,7 @@ export class Accounts {
 
   async #grant(): Promise<Grant | null> {
     const [app, grant] = await Promise.all([this.app(), this.#read<Grant>("account")]);
-    return grant && grant.clientId === app?.clientId ? grant : null;
+    return grant && grant.clientId === app.clientId ? grant : null;
   }
 
   /** Who is signed in, whatever the state of the token. */
@@ -105,7 +137,7 @@ export class Accounts {
 
   async #renew(): Promise<Grant> {
     const [app, grant] = [await this.app(), await this.#grant()];
-    if (!app || !grant) throw new Refused(SIGN_IN_AGAIN);
+    if (!grant) throw new Refused(SIGN_IN_AGAIN);
     // Another renewal may have finished between the caller's look and this one.
     if (grant.expiresAt === null || grant.expiresAt - Date.now() >= MARGIN_MS) return grant;
     if (!grant.refreshToken) throw new Refused(SIGN_IN_AGAIN);
@@ -124,10 +156,13 @@ export class Accounts {
   }
 
   /** GitHub answers 200 with an `error` when it refuses. Anything else is a failure worth retrying. */
-  async #token(app: App, body: Record<string, string>): Promise<any> {
-    const response = await fetch(`${this.#config.github.webUrl}/login/oauth/access_token`, {
+  #token(app: App, body: Record<string, string>) {
+    return this.#post("/login/oauth/access_token", { client_id: app.clientId, ...(app.clientSecret && { client_secret: app.clientSecret }), ...body });
+  }
+  async #post(path: string, body: Record<string, string>): Promise<any> {
+    const response = await fetch(`${this.#config.github.webUrl}${path}`, {
       method: "POST", headers: { accept: "application/json", "content-type": "application/json" }, signal: AbortSignal.timeout(30_000),
-      body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, ...body }),
+      body: JSON.stringify(body),
     });
     if (!response.ok) throw new GitHubError(response.status, "the sign-in service failed");
     return response.json();

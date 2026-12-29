@@ -5,7 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ENGINES, ENGINE_NAME, type Engine, type Thread } from "@torii/shared";
-import { type AppState, type RunDetail, type Setup, client, isSignedOut, queryClient, useAppState, useSetup, useLogs, useRun, useServerEvents } from "./api.ts";
+import { type AppState, type RunDetail, type Setup, checkSignIn, client, isSignedOut, queryClient, startSignIn, useAppState, useSetup, useLogs, useRun, useServerEvents } from "./api.ts";
 import { type Act, Decision, EngineSelect, FindingView, canRunAgain } from "./Decision.tsx";
 import { ThreadView } from "./Threads.tsx";
 import { Settings } from "./Settings.tsx";
@@ -17,25 +17,73 @@ const Logo = () => (
   <span className="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5q14 4 28 0v5H2zM5 14h22v4H5zM8 10h4v19H8zM20 10h4v19h-4z" /></svg>torii</span>
 );
 
+type SignInError = "owner" | "signin" | "app";
+
+/** The user types a code on GitHub, and this page notices when it is done. */
+function CodeSignIn({ fail }: { fail: (error: SignInError | null) => void }) {
+  const { t } = useTranslation();
+  const [started, setStarted] = useState<Awaited<ReturnType<typeof startSignIn>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!started) return;
+    let timer = 0;
+    let gone = false;
+    const wait = (seconds: number) => { timer = window.setTimeout(() => void check(seconds), seconds * 1000); };
+    const check = async (seconds: number) => {
+      // A connection that failed is worth another try.
+      const answer = await checkSignIn().catch(() => ({ result: "pending" as const, interval: undefined }));
+      if (gone) return;
+      if (answer.result === "pending") wait(answer.interval ?? seconds);
+      else if (answer.result === "ok") location.assign("/");
+      else { setStarted(null); fail(answer.result); }
+    };
+    // One second more than GitHub asks for, because it punishes who comes early.
+    wait(started.interval + 1);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [started, fail]);
+  const begin = async () => {
+    setBusy(true);
+    fail(null);
+    try { setStarted(await startSignIn()); } catch { fail("signin"); }
+    setBusy(false);
+  };
+  if (!started) return <button className="primary" disabled={busy} onClick={() => void begin()}>{t("welcome.signIn")}</button>;
+  return (
+    <div className="code">
+      <p>{t("welcome.typeCode")}</p>
+      <p className="row"><output>{started.code}</output><button className="quiet" onClick={() => void navigator.clipboard.writeText(started.code)}>{t("welcome.copy")}</button></p>
+      <a className="button" href={started.url} target="_blank" rel="noreferrer">{t("welcome.openGitHub")}</a>
+      <p className="soft small">{t("welcome.waiting")}</p>
+    </div>
+  );
+}
+
 function Welcome({ setup }: { setup: Setup }) {
   const { t } = useTranslation();
-  const error = (["owner", "signin", "app"] as const).find((e) => e === new URLSearchParams(location.search).get("error"));
+  const [error, setError] = useState(() => (["owner", "signin", "app"] as const).find((e) => e === new URLSearchParams(location.search).get("error")) ?? null as SignInError | null);
   return (
     <main className="signin">
       <Logo />
       <p>{t("welcome.intro")}</p>
       {error && <p className="error">{t(`welcome.errors.${error}`)}</p>}
       {setup ? (
-        <form method="post" action={setup.action}>
-          <p><Trans i18nKey="welcome.create" values={{ owner: setup.owner }} components={{ b: <strong /> }} /></p>
+        <>
+          <p><Trans i18nKey="welcome.about" values={{ owner: setup.owner }} components={{ b: <strong /> }} /></p>
           <ul className="permissions">
             <li>{t("welcome.canReview")}</li>
             <li>{t("welcome.canRead")}</li>
           </ul>
           <p>{t("welcome.choose")}</p>
-          <input type="hidden" name="manifest" value={setup.manifest} />
-          <button className="primary">{t("welcome.createButton")}</button>
-        </form>
+          <CodeSignIn fail={setError} />
+          <details>
+            <summary>{t("welcome.own")}</summary>
+            <form method="post" action={setup.action}>
+              <p>{t("welcome.whyOwn")}</p>
+              <input type="hidden" name="manifest" value={setup.manifest} />
+              <button>{t("welcome.createButton")}</button>
+            </form>
+          </details>
+        </>
       ) : <a className="button" href="/auth/login">{t("welcome.signIn")}</a>}
     </main>
   );
@@ -161,9 +209,8 @@ function App() {
     try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice(messageOf(e)); }
   };
 
-  if (setup.data) return <Welcome setup={setup.data} />;
-  if (isSignedOut(error)) return <Welcome setup={null} />;
-  if (!state) return <main className="empty">{error ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
+  if (isSignedOut(error) && setup.data !== undefined) return <Welcome setup={setup.data} />;
+  if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
   const settings = id === "settings";
   const review = settings ? null : id;

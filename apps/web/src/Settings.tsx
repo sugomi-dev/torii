@@ -42,8 +42,8 @@ function GitHub({ state, act }: { state: AppState; act: Act }) {
         </ul>
       )}
       <div className="row">
-        <a className={list?.length ? "button quiet" : "button"} href={state.installUrl}>{list?.length ? t("settings.github.add") : t("settings.github.choose")}</a>
-        <a className="button quiet" href={state.appUrl} target="_blank" rel="noreferrer">{t("settings.github.app")}</a>
+        <a className={list?.length ? "button quiet" : "button"} href={state.installUrl} target="_blank" rel="noreferrer">{list?.length ? t("settings.github.add") : t("settings.github.choose")}</a>
+        {state.appUrl && <a className="button quiet" href={state.appUrl} target="_blank" rel="noreferrer">{t("settings.github.app")}</a>}
         <button className="quiet" disabled={busy} onClick={async () => { if (await run(() => client.logout.mutate())) location.assign("/"); }}>{t("settings.github.signOut")}</button>
       </div>
     </section>
