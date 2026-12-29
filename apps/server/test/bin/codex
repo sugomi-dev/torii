@@ -5,6 +5,7 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 const account = `${process.env.HOME}/codex-account`;
 if (process.argv[3] === "status") process.exit(existsSync(account) ? 0 : 1);
 if (process.argv[2] === "logout") { rmSync(account); process.exit(0); }
+if (process.argv[3] === "--with-api-key") { writeFileSync(`${process.env.CODEX_HOME}/key`, readFileSync(0, "utf8")); process.exit(0); }
 if (process.argv[2] === "login") {
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
@@ -16,6 +17,8 @@ if (process.argv[2] === "login") {
   process.exit(0);
 }
 const prompt = readFileSync(0, "utf8");
+const key = `${process.env.CODEX_HOME}/key`;
+if (existsSync(key)) writeFileSync(`${process.env.HOME}/codex-key-run`, readFileSync(key));
 const out = (e) => console.log(JSON.stringify(e));
 if (prompt.includes("BROKEN") && !existsSync(`${process.env.HOME}/codex-fixed`)) out({ type: "turn.failed", error: { message: "stream disconnected" } });
 else if (existsSync(`${process.env.HOME}/codex-limit`)) out({ type: "turn.failed", error: { message: "You’ve hit your usage limit. Try again at 3:17 AM." } });

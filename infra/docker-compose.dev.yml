@@ -8,6 +8,8 @@ x-runner: &runner
   init: true
   command: node --watch apps/runner/src/main.ts
   cap_drop: [ALL]
+  # To start what is of each account as another Linux user, without any capability.
+  cap_add: [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID]
   networks: [app]
 
 services:
@@ -51,6 +53,7 @@ services:
       REVIEW_LANGUAGE: ${REVIEW_LANGUAGE:-}
     volumes:
       - ../apps/server/src:/app/apps/server/src:ro
+      - ../apps/server/migrations:/app/apps/server/migrations:ro
       - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces
     networks: [app]
@@ -63,7 +66,7 @@ services:
       - ../apps/runner/src:/app/apps/runner/src:ro
       - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces:ro
-      - claude-home:/home/node/.claude
+      - claude-home:/accounts
 
   codex:
     <<: *runner
@@ -75,7 +78,7 @@ services:
       - ../apps/runner/src:/app/apps/runner/src:ro
       - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces:ro
-      - codex-home:/home/node/.codex
+      - codex-home:/accounts
 
   postgres:
     image: postgres:18-alpine

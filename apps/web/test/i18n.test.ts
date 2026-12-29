@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
-import { serverText } from "../src/server-text.ts";
+import { serverText } from "../src/common/server-text.ts";
 
 const apps = join(import.meta.dirname, "../..");
 const locales = join(apps, "web/public/locales");
@@ -23,7 +23,7 @@ test.each(translations)("%s has every text, with the same variables", (file) => 
 test.each(translations)("%s covers what the server says to the user", (file) => {
   const dictionary: Record<string, string> = read(file.replace(".json", ".server.json"));
   for (const [from, to] of Object.entries(dictionary)) assert.deepEqual(slots(to), slots(from), from);
-  const said = globSync("{server,runner}/src/*.ts", { cwd: apps }).flatMap((f) =>
+  const said = globSync("{server,runner}/src/**/*.ts", { cwd: apps }).flatMap((f) =>
     [...readFileSync(join(apps, f), "utf8").matchAll(/(?:new Refused\(|detail: |SIGN_IN_AGAIN = |label: )("[^"]*"|`(?:[^`$]|\$\{[^}`]*\})*`)/g)]
       .map((m) => m[1]!.slice(1, -1).replace(/\$\{[^}]*\}/g, "500")));
   assert.ok(said.length > 25, `found only ${said.length}`);

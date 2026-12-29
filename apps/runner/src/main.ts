@@ -1,16 +1,16 @@
 // The only process with access to the AI accounts. It has no GitHub token, and answers only the server.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmodSync, readFileSync, statSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect, createServer as createTcpServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify, stripVTControlCharacters } from "node:util";
 import { sameSecret } from "@torii/shared/same-secret";
 import { ENGINES, type Engine, type RunnerEvent } from "@torii/shared";
+import { type Account, configOf, forget, homeOf, isAccount, jobFolder, prepare, separate, setUp, userOf } from "./accounts.ts";
 import { COMMANDS, STATUS } from "./engines.ts";
 
 // In Docker it comes in a file: other processes of this user can read a process's environment through
@@ -18,23 +18,43 @@ import { COMMANDS, STATUS } from "./engines.ts";
 const file = process.env.RUNNER_TOKEN_FILE;
 const token = file ? readFileSync(file, "utf8").trim() : process.env.RUNNER_TOKEN;
 if (!token) throw new Error("Missing environment variable RUNNER_TOKEN.");
+// With it, what runs for one account could ask for a job in the name of another. Docker lets everyone read it.
+if (file && separate && statSync(file).mode & 0o077) chmodSync(file, 0o400);
 const root = resolve(process.env.WORKSPACES_DIR ?? join(import.meta.dirname, "../../../data/workspaces"));
 const enabled = (process.env.RUNNER_ENGINES ?? ENGINES.join(",")).split(",") as Engine[];
 const timeoutMs = Number(process.env.REVIEW_TIMEOUT_MINUTES ?? 20) * 60_000;
 
 // The CLIs get what they need and nothing else: not RUNNER_TOKEN, for one.
-const PASS = ["PATH", "HOME", "LANG", "TMPDIR", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "HTTPS_PROXY", "NO_PROXY"];
-const env = Object.fromEntries(PASS.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))) as NodeJS.ProcessEnv;
+const PASS = ["PATH", "LANG", "HTTPS_PROXY", "NO_PROXY"];
+/** Credentials given to the container. They are of who runs this Torii, so nobody else may use them. */
+const OWNER_ONLY = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"];
 
-/** With the key from the panel, if there is one. It comes with each request and is not kept. */
-function envFor(engine: Engine, req: IncomingMessage): NodeJS.ProcessEnv {
-  const key = req.headers["x-claude-key"];
-  return engine === "claude" && typeof key === "string" ? { ...env, ANTHROPIC_API_KEY: key } : env;
+/** Who asked, and with which key, if there is one in the panel. The key comes with each request and is not kept. */
+interface Caller { account: Account; key: string | null }
+function callerOf(req: IncomingMessage): Caller | null {
+  const account = req.headers["x-torii-account"];
+  const key = req.headers["x-torii-key"];
+  return isAccount(account) ? { account, key: typeof key === "string" ? key : null } : null;
 }
 
-function status(engine: Engine, env: NodeJS.ProcessEnv): Promise<{ ready: boolean; detail: string }> {
+/** How a CLI runs for someone: as their Linux user, in their folder. */
+function as({ account, key }: Caller, engine: Engine) {
+  const names = account === "owner" && engine === "claude" ? [...PASS, ...OWNER_ONLY] : PASS;
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(names.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))),
+    HOME: homeOf(account), CLAUDE_CONFIG_DIR: configOf(account, "claude"), CODEX_HOME: configOf(account, "codex"),
+    // Codex takes its key another way, in `ready`.
+    ...(key && engine === "claude" ? { ANTHROPIC_API_KEY: key } : {}),
+  };
+  return { env, ...userOf(account) };
+}
+
+async function status(engine: Engine, caller: Caller): Promise<{ ready: boolean; detail: string }> {
+  // It was checked when it was saved.
+  if (engine === "codex" && caller.key) return { ready: true, detail: "Using an API key" };
+  await prepare(caller.account, engine);
   return new Promise((done) => {
-    execFile(engine, STATUS[engine], { env, timeout: 12_000 }, (error) => {
+    execFile(engine, STATUS[engine], { ...as(caller, engine), cwd: homeOf(caller.account), timeout: 12_000 }, (error) => {
       if (!error) done({ ready: true, detail: "Signed in" });
       else done({ ready: false, detail: (error as NodeJS.ErrnoException).code === "ENOENT" ? "Not installed" : "Not signed in" });
     });
@@ -46,13 +66,14 @@ let signingIn: ChildProcess | null = null;
 let codexPort = "1455";
 
 /** Starts Codex's own "Sign in with ChatGPT" and returns the page to open. Codex waits and saves the account. */
-async function codexLogin(): Promise<{ url: string }> {
+async function codexLogin(caller: Caller): Promise<{ url: string }> {
+  await prepare(caller.account, "codex");
   if (signingIn) {
     const closed = once(signingIn, "close");
     signingIn.kill("SIGKILL");
     await closed;
   }
-  const child = spawn("codex", ["login"], { env, stdio: ["ignore", "pipe", "pipe"], timeout: 15 * 60_000 });
+  const child = spawn("codex", ["login"], { ...as(caller, "codex"), stdio: ["ignore", "pipe", "pipe"], timeout: 15 * 60_000 });
   signingIn = child;
   child.on("close", () => { if (signingIn === child) signingIn = null; });
   return new Promise((done, fail) => {
@@ -71,9 +92,9 @@ async function codexLogin(): Promise<{ url: string }> {
   });
 }
 
-async function codexLogout() {
+async function codexLogout(caller: Caller) {
   signingIn?.kill("SIGKILL");
-  await promisify(execFile)("codex", ["logout"], { env, timeout: 12_000 });
+  await promisify(execFile)("codex", ["logout"], { ...as(caller, "codex"), timeout: 12_000 });
 }
 
 /** Hands Codex the address the browser ended at, when that browser is on another machine. */
@@ -111,25 +132,57 @@ async function readBody(req: IncomingMessage): Promise<any> {
   return JSON.parse(raw);
 }
 
-async function run(req: IncomingMessage, res: ServerResponse) {
+function signInWithKey(user: ReturnType<typeof as>, key: string): Promise<void> {
+  return new Promise((done, fail) => {
+    const child = execFile("codex", ["login", "--with-api-key"], { ...user, timeout: 12_000 }, (error) => (error ? fail(new Error("Codex did not take the API key.")) : done()));
+    child.stdin!.on("error", () => { /* the exit code tells why */ });
+    child.stdin!.end(key);
+  });
+}
+
+const SCHEMA = "schema.json";
+/** How to run the CLI for one job. */
+async function ready(caller: Caller, engine: Engine, temp: string) {
+  const user = as(caller, engine);
+  user.env.TMPDIR = temp;
+  if (engine === "codex" && caller.key) {
+    // In a file, because commands in Codex's sandbox can't read its folder, but could find a variable.
+    // Of this job only, so it is not left behind and an account with ChatGPT keeps that sign-in.
+    user.env.CODEX_HOME = temp;
+    await signInWithKey(user, caller.key);
+  }
+  return user;
+}
+
+/** What is running for each account. */
+const running = new Map<Account, Set<() => void>>();
+
+async function run(caller: Caller, req: IncomingMessage, res: ServerResponse) {
   const job = await readBody(req);
   if (!enabled.includes(job.engine) || !/^[0-9a-f-]{36}$/.test(job.runId) || typeof job.prompt !== "string") {
     res.writeHead(400).end("Invalid job");
     return;
   }
+  const engine = job.engine as Engine;
+  const temp = await prepare(caller.account, engine).then(() => jobFolder(caller.account, SCHEMA, JSON.stringify(job.schema)));
+  // It may hold a key, and what the CLI started can still be writing in it.
+  const clean = () => void rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((e) => console.error("Could not remove the folder of a job:", e));
+  let user: ReturnType<typeof as>;
+  try { user = await ready(caller, engine, temp); } catch (e) { clean(); throw e; }
+  // The server gave up meanwhile.
+  if (res.destroyed) { clean(); return; }
+
   res.writeHead(200, { "content-type": "application/x-ndjson" });
   const send = (event: RunnerEvent) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
   // Keeps the connection alive while the model thinks.
   const ping = setInterval(() => send({ type: "ping" }), 15_000);
-
-  const temp = await mkdtemp(join(tmpdir(), "torii-"));
-  const schemaPath = join(temp, "schema.json");
-  await writeFile(schemaPath, JSON.stringify(job.schema));
-  const command = COMMANDS[job.engine as Engine](job.schema, schemaPath, job.model);
+  const command = COMMANDS[engine](job.schema, join(temp, SCHEMA), job.model);
   const cwd = join(root, job.runId, "view");
-  const child = spawn(command.bin, command.args, { cwd, env: envFor(job.engine, req), detached: true, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(command.bin, command.args, { cwd, ...user, detached: true, stdio: ["pipe", "pipe", "pipe"] });
   // The CLIs start their own children, so stop the whole group.
   const kill = () => { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } };
+  const mine = running.get(caller.account) ?? new Set();
+  running.set(caller.account, mine.add(kill));
   let settled = false;
   const finish = (event: RunnerEvent) => { if (!settled) { settled = true; send(event); } };
   const timer = setTimeout(() => { finish({ type: "error", message: `Stopped after ${timeoutMs / 60_000} minutes.` }); kill(); }, timeoutMs);
@@ -148,25 +201,36 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   });
   child.on("close", (code) => {
     finish({ type: "error", message: `${command.bin} exited with code ${code}. ${stderr.trim()}`.trim() });
+    mine.delete(kill);
     clearTimeout(timer);
     clearInterval(ping);
     res.end();
-    void rm(temp, { recursive: true, force: true });
+    clean();
   });
 }
 
+await setUp(enabled);
 const port = Number(process.env.RUNNER_PORT ?? 4000);
 const server = createServer(async (req, res) => {
   if (!sameSecret(req.headers.authorization ?? "", `Bearer ${token}`)) { res.writeHead(401).end(); return; }
+  const caller = callerOf(req);
+  if (!caller) { res.writeHead(400).end("No account"); return; }
   const engine = /^\/status\/(\w+)$/.exec(req.url ?? "")?.[1] as Engine | undefined;
   try {
-    if (req.method === "POST" && req.url === "/run") await run(req, res);
+    if (req.method === "POST" && req.url === "/run") await run(caller, req, res);
+    else if (req.method === "POST" && req.url === "/forget") {
+      for (const kill of running.get(caller.account) ?? []) kill();
+      await forget(caller.account);
+      res.end();
+    }
     else if (req.method === "POST" && /^\/(login|logout)\/codex/.test(req.url ?? "") && enabled.includes("codex")) {
+      // A plan is for whoever pays it, on a machine only they control. Everyone else brings an API key.
+      if (caller.account !== "owner") { res.writeHead(403).end("Only the owner"); return; }
       const work = req.url === "/login/codex/finish" ? readBody(req).then((b) => finishCodexLogin(b.address)).then(() => ({}))
-        : req.url === "/logout/codex" ? codexLogout().then(() => ({})) : codexLogin();
+        : req.url === "/logout/codex" ? codexLogout(caller).then(() => ({})) : codexLogin(caller);
       const answer = await work.catch((e: Error) => ({ error: e.message }));
       res.writeHead("error" in answer ? 502 : 200, { "content-type": "application/json" }).end(JSON.stringify(answer));
-    } else if (engine && enabled.includes(engine)) res.setHeader("content-type", "application/json").end(JSON.stringify(await status(engine, envFor(engine, req))));
+    } else if (engine && enabled.includes(engine)) res.setHeader("content-type", "application/json").end(JSON.stringify(await status(engine, caller)));
     else res.writeHead(404).end();
   } catch (e) {
     console.error(e);

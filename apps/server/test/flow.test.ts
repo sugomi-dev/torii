@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEFAULT_STEPS, type Step, flowOf } from "@torii/shared/flow";
-import { checkSteps, stepsOf } from "../src/flow.ts";
+import { checkSteps, stepsOf } from "../src/flows/steps.ts";
 
 const { review, follow } = DEFAULT_STEPS;
 const step = (change: Partial<Step> = {}): Step => ({ id: "x", type: "review", label: "Speed", engine: "claude", prompt: "Look.", ...change });

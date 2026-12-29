@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Finding } from "@torii/shared";
-import { applyChanges, undoChanges } from "../src/findings.ts";
+import { applyChanges, undoChanges } from "../src/reviews/findings.ts";
 
 const diff = { lines: new Map() } as unknown as Parameters<typeof applyChanges>[3];
 const f = (id: string, extra: Partial<Finding> = {}): Finding => ({ id, path: "a.js", line: 1, severity: "high", title: `Title ${id}`, body: "Body", source: "Bugs", inline: false, ...extra });

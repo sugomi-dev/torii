@@ -29,7 +29,7 @@
   },
   "welcome": {
     "intro": "Pull requests that ask for your review get one here first. You decide what goes to GitHub.",
-    "about": "Sign in to GitHub as <b>{{owner}}</b>, with the app Torii by Sugomi. It can only:",
+    "about": "You need an invitation from whoever runs this Torii. The sign-in uses the GitHub app Torii by Sugomi, which can only:",
     "canReview": "read pull requests and post reviews",
     "canRead": "read code, never change it",
     "choose": "After that, install it on the repositories you choose.",
@@ -38,7 +38,7 @@
     "openGitHub": "Open GitHub",
     "waiting": "This page continues by itself when you finish there.",
     "signIn": "Sign in with GitHub",
-    "errors": {"owner": "That GitHub user is not the owner of this Torii.", "signin": "The sign-in did not finish. Try again."}
+    "errors": {"uninvited": "That GitHub user has no invitation. Ask whoever runs this Torii for one.", "signin": "The sign-in did not finish. Try again."}
   },
   "home": {
     "title": "Reviews",
@@ -178,8 +178,10 @@
     "title": "Settings",
     "back": "Back to reviews",
     "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
-    "claude": {"usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
-    "codex": {"about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
+    "keys": {"using": "Using an API key", "remove": "Remove the key", "checking": "Checking…", "save": "Save key"},
+    "claude": {"saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
+    "codex": {"saved": "API key ending in <code>{{hint}}</code>. OpenAI bills its use.", "enter": "API key from the <a>OpenAI Platform</a>. OpenAI bills its use.", "about": "Uses your ChatGPT account, or an API key.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
+    "people": {"title": "People", "about": "Who can sign in. Each one connects their own GitHub and AIs, and nobody sees the reviews of another.", "owner": "owner", "invited": "has not signed in yet", "login": "GitHub username", "invite": "Invite", "remove": "Remove", "removeLabel": "Remove {{login}}", "removeConfirm": "Remove {{login}}, with their reviews and keys? This can't be undone."},
     "reviewers": {"title": "Who reviews", "about": "The steps of a review, what each one looks for and who does it are in the flow.", "edit": "Edit the flow"},
     "language": {"title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request", "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."}
   },

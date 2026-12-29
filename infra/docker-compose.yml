@@ -6,6 +6,8 @@ x-runner: &runner
   init: true
   restart: unless-stopped
   cap_drop: [ALL]
+  # To start what is of each account as another Linux user, without any capability.
+  cap_add: [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID]
   mem_limit: 2g
   pids_limit: 512
   networks: [runners]
@@ -51,7 +53,7 @@ services:
       RUNNER_TOKEN_FILE: /run/secrets/runner_token
       REVIEW_TIMEOUT_MINUTES: ${REVIEW_TIMEOUT_MINUTES:-20}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    volumes: ["workspaces:/workspaces:ro", "claude-home:/home/node/.claude"]
+    volumes: ["workspaces:/workspaces:ro", "claude-home:/accounts"]
 
   codex:
     <<: *runner
@@ -61,7 +63,7 @@ services:
       RUNNER_ENGINES: codex
       RUNNER_TOKEN_FILE: /run/secrets/runner_token
       REVIEW_TIMEOUT_MINUTES: ${REVIEW_TIMEOUT_MINUTES:-20}
-    volumes: ["workspaces:/workspaces:ro", "codex-home:/home/node/.codex"]
+    volumes: ["workspaces:/workspaces:ro", "codex-home:/accounts"]
 
   # Only with the "postgres" profile, which .env.example turns on.
   postgres:

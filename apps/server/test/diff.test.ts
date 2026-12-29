@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parseDiff } from "../src/diff.ts";
-import { mergeFindings, normalize, toReview } from "../src/findings.ts";
-import { open, seal } from "../src/secrets.ts";
+import { parseDiff } from "../src/reviews/diff.ts";
+import { mergeFindings, normalize, toReview } from "../src/reviews/findings.ts";
+import { open, seal } from "../src/platform/secrets.ts";
 
 const DIFF = `diff --git a/q.sql b/q.sql
 --- a/q.sql

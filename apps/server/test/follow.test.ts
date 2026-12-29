@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Finding, Thread, Verdict } from "@torii/shared";
-import { autoDecision } from "../src/follow.ts";
+import { autoDecision } from "../src/follows/rules.ts";
 
 const thread = (id: string, verdict: Verdict | null, reply = "ok"): Thread => ({ id, node: id, url: null, path: "a", line: 1, title: id, body: "", replies: [], resolved: false, verdict, reason: "", reply, close: false });
 const finding = (id: string, severity: Finding["severity"]): Finding => ({ id, path: "a", line: 1, severity, title: id, body: "", source: "x", inline: true });

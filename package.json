@@ -16,6 +16,7 @@
     "check:graph": "sugomi dead && sugomi check && sugomi env && sugomi licenses && sugomi doctor --strict && sugomi decisions --write --check && sugomi map --check",
     "docs:graph": "sugomi decisions --write && sugomi map",
     "test": "vitest run",
+    "db:generate": "pnpm --filter @torii/server exec drizzle-kit generate",
     "db": "docker compose -f infra/docker-compose.dev.yml up -d --wait postgres"
   },
   "devDependencies": {

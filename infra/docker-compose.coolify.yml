@@ -9,6 +9,9 @@ x-hidden: &hidden
   SERVICE_HEX_64_SECRETKEY: hidden
   SERVICE_HEX_64_RUNNERTOKEN: hidden
 
+# The runner starts what is of each account as another Linux user, without any capability.
+x-caps: &as-each-account [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID]
+
 services:
   server:
     build: { context: .., dockerfile: infra/Dockerfile, target: server }
@@ -41,6 +44,7 @@ services:
     init: true
     restart: unless-stopped
     cap_drop: [ALL]
+    cap_add: *as-each-account
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g
     pids_limit: 512
@@ -50,7 +54,7 @@ services:
       RUNNER_TOKEN_FILE: /run/secrets/runner_token
       REVIEW_TIMEOUT_MINUTES: ${REVIEW_TIMEOUT_MINUTES:-20}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    volumes: ["workspaces:/workspaces:ro", "claude-home:/home/node/.claude"]
+    volumes: ["workspaces:/workspaces:ro", "claude-home:/accounts"]
     secrets: [runner_token]
 
   codex:
@@ -58,6 +62,7 @@ services:
     init: true
     restart: unless-stopped
     cap_drop: [ALL]
+    cap_add: *as-each-account
     # Codex builds its own sandbox, and Docker's default seccomp and AppArmor profiles block what it needs.
     security_opt: ["no-new-privileges:true", "seccomp=unconfined", "apparmor=unconfined"]
     mem_limit: 2g
@@ -68,7 +73,7 @@ services:
       RUNNER_ENGINES: codex
       RUNNER_TOKEN_FILE: /run/secrets/runner_token
       REVIEW_TIMEOUT_MINUTES: ${REVIEW_TIMEOUT_MINUTES:-20}
-    volumes: ["workspaces:/workspaces:ro", "codex-home:/home/node/.codex"]
+    volumes: ["workspaces:/workspaces:ro", "codex-home:/accounts"]
     secrets: [runner_token]
 
 networks:

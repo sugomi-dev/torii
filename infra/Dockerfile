@@ -28,21 +28,24 @@ WORKDIR /app
 COPY --from=server-deps /app ./
 COPY packages/shared/src packages/shared/src
 COPY apps/server/src apps/server/src
+COPY apps/server/migrations apps/server/migrations
 COPY --from=web /app/apps/web/dist apps/web/dist
 USER node
 ENV NODE_ENV=production WORKSPACES_DIR=/workspaces
 CMD ["node", "apps/server/src/main.ts"]
 
 FROM node:24-slim AS runner
+# /workspaces belongs to the server's user here too: Docker gives an empty volume the owner it has in the first image that mounts it.
 # ripgrep and bubblewrap are for Codex: how it searches, and its sandbox.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep bubblewrap && rm -rf /var/lib/apt/lists/* \
   && npm install -g @anthropic-ai/claude-code@2.1.358 @openai/codex@0.179.0 \
-  && install -d -o node -g node /home/node/.claude /home/node/.codex /workspaces
+  && install -d /accounts && install -d -o node -g node /workspaces
 WORKDIR /app
 COPY --from=runner-deps /app ./
 COPY packages/shared/src packages/shared/src
 COPY apps/runner/src apps/runner/src
-USER node
+# As root, to run what is of each account as another Linux user. The compose files take away what it doesn't need for that.
+# The two folders are for `claude auth login` in this container, which is the sign-in of the owner.
 ENV NODE_ENV=production WORKSPACES_DIR=/workspaces RUNNER_HOST=0.0.0.0 \
-  CLAUDE_CONFIG_DIR=/home/node/.claude CODEX_HOME=/home/node/.codex DISABLE_AUTOUPDATER=1
+  ACCOUNTS_DIR=/accounts CLAUDE_CONFIG_DIR=/accounts/owner/.claude CODEX_HOME=/accounts/owner/.codex DISABLE_AUTOUPDATER=1
 CMD ["node", "apps/runner/src/main.ts"]

@@ -19,9 +19,7 @@ review requested → checkout → bugs (Claude Code)  → merge → your decisio
   is solved and approves when nothing is left. A risk the author wants to take is still your call. It approves
   in your name based on what an AI concluded about code and comments other people wrote, so think twice before
   using it where an approval alone is enough to merge.
-- **Your accounts, your server.** One installation, one user.
-
-> Early version: the flow is fixed. A flow editor and flows per repository come next.
+- **Your accounts, your server.** Each person you invite has their own GitHub, AIs, flows and reviews.
 
 ## Install
 
@@ -37,13 +35,20 @@ You need Docker with Compose, and a domain if it runs on a VPS.
 4. In **Settings**, install it on the repositories you choose.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
    In **Flow** you choose the steps, what each one looks for and who does it; if that one is not connected or has no usage left, the other does it.
+   Each one takes an API key. As the owner, you can also use your own plans:
    - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
      points to your own computer: paste its address in the settings to finish.
-   - **Claude Code:** paste an API key, or sign in to it on the server with
+   - **Claude Code:** sign in to it on the server with
      `docker compose exec claude claude auth login`.
 
 Requests that were already waiting are listed with a **Review** button; from then on, new ones start on
 their own.
+
+**Other people.** Invite them in **Settings** by their GitHub username. They sign in with their own GitHub, and connect the AIs with their own
+API keys. Plans of Claude and ChatGPT are not offered to them: the terms of both don't allow it on a server somebody else controls. You can't see
+their reviews in the panel, but whoever controls the server can reach what is in it.
+
+**Updating.** The database is updated by itself when the new version starts, and there is no way back. Make a backup first.
 
 **Coolify.** Create a Postgres, then an application from the repository with the Docker Compose build pack, the
 base directory `/infra` and the file `/docker-compose.coolify.yml`. Set `DATABASE_URL` (the internal URL of that Postgres), `PUBLIC_URL` and `OWNER_LOGIN`, and give the
@@ -64,7 +69,7 @@ no webhook, and these repository permissions: pull requests (read and write) and
 `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_SLUG`.
 
 **Starting over.** If you lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
-`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key')"`
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('account', 'claude_key', 'codex_key')"`
 (with your own database, run that `DELETE` there)
 
 ## Security
@@ -72,19 +77,21 @@ no webhook, and these repository permissions: pull requests (read and write) and
 A pull request is untrusted input, and it is read by an AI that can be talked into things. So:
 
 - Reviewers run in their own containers, without the GitHub token and without access to the database.
+- In them, each person is another Linux user with their own folder, and nobody can open the one of another. For that, the runner itself
+  is root in its container, with only the capabilities to change user, change the owner of files, reach them, and stop processes. The AIs run without any.
 - They can only read: the changed code and the diff, on a read-only mount. Nothing from the pull request
   is executed. Symlinks are turned into plain files.
 - Claude Code gets only its read and search tools, kept inside that folder. Codex runs under a permission
   profile that hides the rest of the disk, its own credentials included. That sandbox needs namespaces
   Docker blocks by default, so the `codex` container runs with `seccomp=unconfined` and `apparmor=unconfined`,
-  without capabilities.
+  and what Codex runs has no capabilities.
 - The GitHub App can read code and pull requests and write reviews, only on the repositories you chose. Only
-  `OWNER_LOGIN` can sign in.
+  `OWNER_LOGIN` and who they invite can sign in.
 - Torii by Sugomi is shared: your tokens stay in your installation, but whoever maintains the app holds its
   private key, and with it could do the same on every repository where it is installed. With an app of your own,
   only you hold that key.
 - Only type on GitHub a code that your own Torii is showing you. Whoever sent you one would sign in as you.
-- Its tokens last 8 hours and are renewed. Those tokens and your Anthropic API key are encrypted in the
+- Its tokens last 8 hours and are renewed. Those tokens and the API keys are encrypted in the
   database with `SECRET_KEY`.
 
 What reaches GitHub is what you select, so read it before publishing. With the autopilot on, that is only true for

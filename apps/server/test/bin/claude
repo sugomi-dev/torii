@@ -2,6 +2,7 @@
 // Stands in for Claude Code: same output format, scripted answers.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 writeFileSync(`${process.env.HOME}/claude-key-${process.argv[2] === "auth" ? "status" : "run"}`, process.env.ANTHROPIC_API_KEY ?? "");
+writeFileSync(`${process.env.HOME}/claude-token`, process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "");
 if (process.argv[2] === "auth") process.exit(0);
 const prompt = readFileSync(0, "utf8");
 const language = /^Write in (.*)\.$/m.exec(prompt)?.[1];
