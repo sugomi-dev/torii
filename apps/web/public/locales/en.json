@@ -108,10 +108,12 @@
       "title": "Let it read the next one first",
       "invited": "Torii is by invitation for now. If you have one, sign in with the GitHub user that was invited.",
       "ask": "Ask for an invitation",
+      "own": "Or run your own: Torii is <a>open source</a>.",
       "byInvitation": "You need an invitation from whoever runs this Torii."
     },
     "footer": {
       "by": "A tool by <a>Sugomi</a>",
+      "source": "Source code",
       "contact": "Contact",
       "privacy": "Privacy",
       "terms": "Terms"

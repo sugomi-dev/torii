@@ -7,6 +7,7 @@ import "./landing.css";
 /** Who installs Torii elsewhere gives the invitations there. */
 const OURS = location.hostname === "torii.sugomi.dev";
 const CONTACT = "mailto:contact@sugomi.dev";
+const SOURCE = "https://github.com/sugomi-dev/torii";
 
 type Status = "done" | "waiting" | "pending";
 function Step({ name, status, info, className = "" }: { name: string; status: Status; info: string; className?: string }) {
@@ -138,11 +139,12 @@ export function Landing() {
           <h2>{t("landing.end.title")}</h2>
           <p className="lead">{t(OURS ? "landing.end.invited" : "landing.end.byInvitation")}</p>
           <p className="go"><a className="slanted" href="#signin">{t("landing.cta")}</a>{OURS && <a href={CONTACT}>{t("landing.end.ask")}</a>}</p>
+          <p className="soft"><Trans i18nKey="landing.end.own" components={{ a: <a href={SOURCE} /> }} /></p>
         </div></section>
       </main>
       <footer><div className="wrap">
         <span className="soft"><Trans i18nKey="landing.footer.by" components={{ a: <a href="https://sugomi.dev" /> }} /></span>
-        {OURS && <nav className="row" aria-label={t("landing.footer.contact")}><Legal /><a href={CONTACT}>{t("landing.footer.contact")}</a></nav>}
+        <nav className="row" aria-label={t("landing.footer.contact")}><a href={SOURCE}>{t("landing.footer.source")}</a>{OURS && <><Legal /><a href={CONTACT}>{t("landing.footer.contact")}</a></>}</nav>
       </div></footer>
     </div>
   );

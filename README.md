@@ -3,6 +3,8 @@
 Pull requests that ask for your review get one from Claude Code, Codex or Gemini first. You watch it run on a
 graph, discuss the findings with the AI, and decide what goes to GitHub, under your name.
 
+See it at [torii.sugomi.dev](https://torii.sugomi.dev), which is by invitation, or run your own.
+
 ```
 review requested → checkout → bugs (Claude Code)  → merge → your decision → publish
                             → security (Codex)              (and discussion)
@@ -25,7 +27,7 @@ review requested → checkout → bugs (Claude Code)  → merge → your decisio
 
 You need Docker with Compose, and a domain if it runs on a VPS.
 
-1. `cp .env.example .env` and fill it in.
+1. `git clone https://github.com/sugomi-dev/torii.git && cd torii`, then `cp .env.example .env` and fill it in.
    - **Database:** Postgres runs next to Torii by default. To use your own, change `DATABASE_URL` and
      take `postgres` out of `COMPOSE_PROFILES`. Torii creates its tables by itself, in an empty database.
    - **HTTPS:** add `https` to `COMPOSE_PROFILES`, and Caddy gets the certificate for your domain.

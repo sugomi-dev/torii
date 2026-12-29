@@ -108,10 +108,12 @@
       "title": "Deixe ele ler a próxima primeiro",
       "invited": "Por enquanto, o Torii é só para convidados. Se você tem um convite, entre com o usuário do GitHub que foi convidado.",
       "ask": "Pedir um convite",
+      "own": "Ou rode o seu: o Torii é <a>open source</a>.",
       "byInvitation": "Você precisa de um convite de quem mantém este Torii."
     },
     "footer": {
       "by": "Uma ferramenta da <a>Sugomi</a>",
+      "source": "Código-fonte",
       "contact": "Contato",
       "privacy": "Privacidade",
       "terms": "Termos"
