@@ -57,7 +57,7 @@ export function EngineSelect({ label, engines, value, onChange, disabled }: { la
   const { t } = useTranslation();
   return (
     <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Engine)}>
-      {ENGINES.map((e) => <option key={e} value={e} disabled={!engines[e].ready}>{engines[e].ready ? ENGINE_NAME[e] : t("common.notConnected", { name: ENGINE_NAME[e] })}</option>)}
+      {ENGINES.map((e) => <option key={e} value={e} disabled={!engines[e].ready}>{engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : engines[e].ready ? ENGINE_NAME[e] : t("common.notConnected", { name: ENGINE_NAME[e] })}</option>)}
     </select>
   );
 }
@@ -66,7 +66,7 @@ function Chat({ detail, engines, open, act }: { detail: RunDetail; engines: AppS
   const { t } = useTranslation();
   const { run, messages } = detail;
   const [text, setText] = useDraft(`${run.id} chat`, "");
-  const [engine, setEngine] = useState<Engine>(ENGINES.find((e) => engines[e].ready) ?? "claude");
+  const [engine, setEngine] = useState<Engine>(ENGINES.find((e) => engines[e].ready && !engines[e].limited) ?? ENGINES.find((e) => engines[e].ready) ?? "claude");
   const list = useRef<HTMLDivElement>(null);
   const last = messages.at(-1);
   const busy = last?.status === "running";

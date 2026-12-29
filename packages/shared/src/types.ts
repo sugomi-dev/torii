@@ -143,7 +143,8 @@ export type RunnerEvent =
   | { type: "ping" }
   | { type: "log"; kind: LogLine["kind"]; text: string }
   | { type: "result"; output: unknown; usage: Usage }
-  | { type: "error"; message: string };
+  /** `limited` when the account has no usage left, so the same job may work with the other AI. */
+  | { type: "error"; message: string; limited?: boolean };
 
 export interface Usage {
   inputTokens: number;

@@ -17,7 +17,8 @@ if (process.argv[2] === "login") {
 }
 const prompt = readFileSync(0, "utf8");
 const out = (e) => console.log(JSON.stringify(e));
-if (prompt.includes("QUOTA") && !existsSync(`${process.env.HOME}/quota-back`)) out({ type: "turn.failed", error: { message: "usage limit reached" } });
+if (prompt.includes("BROKEN") && !existsSync(`${process.env.HOME}/codex-fixed`)) out({ type: "turn.failed", error: { message: "stream disconnected" } });
+else if (existsSync(`${process.env.HOME}/codex-limit`)) out({ type: "turn.failed", error: { message: "You’ve hit your usage limit. Try again at 3:17 AM." } });
 else {
   out({ type: "item.completed", item: { type: "command_execution", command: "cat diff.patch" } });
   out({ type: "item.completed", item: { type: "agent_message", text: JSON.stringify({ summary: "ok", findings: [{ path: "sum.js", line: 2, severity: "medium", title: "Wrong operator", body: "Second opinion." }] }) } });

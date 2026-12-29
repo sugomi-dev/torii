@@ -277,9 +277,9 @@ test("a new request is reviewed, discussed and published", async () => {
 });
 
 test("one reviewer failing keeps the other's work", async () => {
-  github.bodies[3] = "QUOTA \0";
+  github.bodies[3] = "BROKEN \0";
   const d = await reach(await request(3), "waiting");
-  assert.match(d.nodes.find((n: any) => n.nodeId === "security")!.error ?? "", /usage limit/);
+  assert.match(d.nodes.find((n: any) => n.nodeId === "security")!.error ?? "", /stream disconnected/);
   assert.deepEqual(d.nodes.find((n: any) => n.nodeId === "merge")!.output.missing, ["Security"]);
 
   const { id } = d.run;
@@ -303,7 +303,7 @@ test("one reviewer failing keeps the other's work", async () => {
   assert.deepEqual(list(n), before, "failing again changes nothing");
   assert.deepEqual(n.merge.output.missing, ["Security"]);
 
-  writeFileSync(join(dir, "quota-back"), "");
+  writeFileSync(join(dir, "codex-fixed"), "");
   n = await rerun("security");
   assert.deepEqual([n.security.status, n.merge.output.missing], ["done", []]);
   const kept = (rows: any[]) => rows.map(([rowId, severity]: any) => `${rowId} ${severity}`).sort();
@@ -396,6 +396,43 @@ test("the API key from the settings is checked, kept secret, and reaches Claude 
   await api.claudeKey.remove.mutate();
   assert.equal((await api.state.query()).claudeKeyHint, null);
   assert.equal(used("status"), "");
+});
+
+test("an AI without usage left hands its steps to the other, until the usage is back", async () => {
+  const limit = (engine: string, on: boolean) => { const file = join(dir, `${engine}-limit`); if (on) writeFileSync(file, ""); else rmSync(file); };
+  const limited = async () => { const { claude, codex } = (await api.state.query()).engines; return [claude.limited, codex.limited]; };
+  const engines = (d: any) => d.run.flow.nodes.filter((n: any) => n.engine).map((n: any) => n.engine);
+  const lines = async (id: string) => (await api.run.logs.query({ id, node: "security" })).map((l) => l.text).join("\n");
+  assert.deepEqual(await limited(), [null, null]);
+
+  limit("codex", true);
+  let d = await reach(await request(85), "waiting");
+  assert.deepEqual([engines(d), d.nodes.find((n: any) => n.nodeId === "merge")!.output.missing], [["claude", "claude"], []], "moved in the middle of the review");
+  assert.match(await until("log", async () => { const text = await lines(d.run.id); return text.includes("does this step") && text; }), /3:17 AM[^]*Codex has no usage left, so Claude Code does this step/);
+  assert.match((await limited())[1]!, /usage limit/);
+
+  // The limit is known now, so the next one doesn't even ask Codex.
+  await api.run.discard.mutate({ id: d.run.id });
+  d = await reach(await request(86), "waiting");
+  assert.deepEqual(engines(d), ["claude", "claude"]);
+  assert.doesNotMatch(await lines(d.run.id), /3:17 AM/);
+
+  // Both without usage: it fails with the reason, and asks nobody forever.
+  limit("claude", true);
+  await api.run.rerun.mutate({ id: d.run.id, node: "security", engine: "claude" });
+  d = await reach(d.run.id, "waiting");
+  assert.match(d.nodes.find((n: any) => n.nodeId === "security")!.error!, /session limit/);
+  assert.equal(await outcome(api.run.writeMessage.mutate({ id: d.run.id, event: "COMMENT", body: "", selected: [], threads: [] })), "CONFLICT");
+
+  // Working once is enough to be used again.
+  limit("claude", false); limit("codex", false);
+  for (const engine of ["codex", "claude"] as const) {
+    await api.run.rerun.mutate({ id: d.run.id, node: "security", engine });
+    d = await reach(d.run.id, "waiting");
+    assert.deepEqual([d.nodes.find((n: any) => n.nodeId === "security")!.status, engines(d)[1]], ["done", engine]);
+  }
+  assert.deepEqual(await limited(), [null, null]);
+  await api.run.discard.mutate({ id: d.run.id });
 });
 
 test("each step can change its AI, and signing out of ChatGPT leaves the work to Claude", async () => {

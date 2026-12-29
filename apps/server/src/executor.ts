@@ -6,12 +6,12 @@ import type { Accounts } from "./accounts.ts";
 import type { Config } from "./config.ts";
 import type { Store } from "./db.ts";
 import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
-import { DEFAULT_FLOW, FOLLOW_FLOW, flowWith } from "./flow.ts";
+import { DEFAULT_FLOW, FOLLOW_FLOW, flowWith, withEngine } from "./flow.ts";
 import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen, news, openThreads, undoThreadChanges, withVerdicts } from "./follow.ts";
 import { type GitHub, GitHubError } from "./github.ts";
 import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
 import { Refused } from "./refused.ts";
-import type { Runners } from "./runner-client.ts";
+import { type Job, LimitReached, type Runners } from "./runner-client.ts";
 import type { Workspaces } from "./workspace.ts";
 
 export { Refused };
@@ -70,6 +70,41 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     };
   }
 
+  /** The AIs that can work now: connected and with usage left. If all ran out, the connected ones: it may be back. */
+  async #able(): Promise<Engine[]> {
+    const { runners } = this.#d;
+    const ready = (await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? [e] : [])))).flat();
+    const free = ready.filter((e) => !runners.limited(e));
+    return free.length ? free : ready;
+  }
+
+  /** Asks an AI, and the other one if this one runs out of usage. `moving` is called before that. */
+  async #ask(job: Job, log: (kind: LogLine["kind"], text: string) => void, signal: AbortSignal, moving: (to: Engine) => Promise<void>) {
+    const { runners } = this.#d;
+    try { return await runners.run(job, log, signal); } catch (e) {
+      if (!(e instanceof LimitReached)) throw e;
+      this.emit("event", { type: "change", runId: null });
+      const other = (await this.#able()).find((x) => x !== job.engine && !runners.limited(x));
+      if (!other || signal.aborted) throw e;
+      log("warn", e.message);
+      log("warn", `${ENGINE_NAME[job.engine]} has no usage left, so ${ENGINE_NAME[other]} does this step.`);
+      await moving(other);
+      // A model belongs to one AI.
+      return runners.run({ ...job, engine: other, model: undefined }, log, signal);
+    }
+  }
+
+  /** `#ask` for a step of the flow, which then shows who really did it. */
+  #askFor(run: Run, node: FlowNode, prompt: string, schema: unknown, signal: AbortSignal) {
+    return this.#ask({ engine: node.engine!, runId: run.id, prompt, schema, model: node.model }, (kind, text) => this.#log(run.id, node.id, kind, text), signal,
+      (engine) => this.#locked(run.id, async () => {
+        // Read again: another step may have moved meanwhile.
+        const { flow } = await this.#openRun(run.id);
+        await this.#d.store.setFlow(run.id, withEngine(flow, node.id, engine));
+        this.emit("event", { type: "change", runId: run.id });
+      }));
+  }
+
   async #account() {
     const a = await this.#d.accounts.get();
     if (!a) throw new Refused("GitHub is disconnected. Sign in again.");
@@ -82,13 +117,13 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     const { store, runners } = this.#d;
     const again = await this.#followUp(pull);
     const flow = flowWith(await store.reviewers(), again ? FOLLOW_FLOW : DEFAULT_FLOW);
-    // A step whose AI is not connected goes to one that is, instead of failing.
-    const ready = (await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? [e] : [])))).flat();
-    const moved = flow.nodes.filter((n) => n.engine && ready.length && !ready.includes(n.engine))
-      .map((n) => { const from = n.engine!; n.engine = ready[0]!; return { node: n, from }; });
+    // A step whose AI is not connected or has no usage left goes to one that can do it, instead of failing.
+    const able = await this.#able();
+    const moved = flow.nodes.filter((n) => n.engine && able.length && !able.includes(n.engine))
+      .map((n) => { const from = n.engine!; n.engine = able[0]!; return { node: n, from }; });
     if (!(await store.createRun(id, pull, flow, again?.follow))) throw new Refused("This pull request already has a review in progress.");
     await again?.seen();
-    for (const { node, from } of moved) this.#log(id, node.id, "warn", `${ENGINE_NAME[from]} is not connected, so ${ENGINE_NAME[node.engine!]} does this step.`);
+    for (const { node, from } of moved) this.#log(id, node.id, "warn", `${ENGINE_NAME[from]} ${runners.limited(from) ? "has no usage left" : "is not connected"}, so ${ENGINE_NAME[node.engine!]} does this step.`);
     await this.#locked(id, () => this.#tick(id));
     return id;
   }
@@ -145,14 +180,12 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
 
   /** Writes the text that opens the review, from what is about to be published. Changes nothing. */
   async writeMessage(runId: string, decision: Decision): Promise<string> {
-    const { runners } = this.#d;
     const { run, node, findings, threads } = await this.#waiting(runId);
-    const ready = await Promise.all(ENGINES.map(async (e) => ((await runners.status(e)).ready ? e : null)));
-    const engine = ready.find((e) => e);
+    const [engine] = await this.#able();
     if (!engine) throw new Refused("No AI is connected.");
     const decided = threads.map((t) => ({ ...t, close: false, reply: "", ...decision.threads.find((d) => d.id === t.id) }));
     const prompt = messagePrompt(run.pull, decision.event, findings.filter((f) => decision.selected.includes(f.id)), decided, decision.body.trim(), await this.language());
-    const { output } = await runners.run({ engine, runId, prompt, schema: MESSAGE_SCHEMA }, (kind, text) => this.#log(runId, node.id, kind, text), AbortSignal.timeout(3 * 60_000))
+    const { output } = await this.#ask({ engine, runId, prompt, schema: MESSAGE_SCHEMA }, (kind, text) => this.#log(runId, node.id, kind, text), AbortSignal.timeout(3 * 60_000), async () => {})
       .catch((e) => { throw new Refused(messageOf(e)); });
     const message = typeof output?.message === "string" ? output.message.trim() : "";
     if (!message) throw new Refused("The AI did not write a message. Try again.");
@@ -250,7 +283,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         await store.setNode(runId, approval.id, "pending", { output: { findings, threads } });
       }
       await store.setNode(runId, nodeId, "pending", { output: null });
-      await store.setFlow(runId, { ...run.flow, nodes: run.flow.nodes.map((n) => (n.id !== nodeId || n.engine === engine ? n : { ...n, engine, model: undefined })) });
+      await store.setFlow(runId, withEngine(run.flow, nodeId, engine));
       this.#log(runId, nodeId, "info", `Running again with ${ENGINE_NAME[engine]}`);
       await store.setRun(runId, "running");
       await this.#tick(runId);
@@ -285,7 +318,10 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       result = await runners.run(
         { engine: a.engine, runId, prompt: chatPrompt(a.run.pull, a.findings, a.threads, a.history, await this.language(), !!a.run.follow), schema: CHAT_SCHEMA },
         (kind, line) => this.#log(runId, a.node.id, kind, line), a.abort.signal);
-    } catch (failure) { result = { failure }; }
+    } catch (failure) {
+      result = { failure };
+      if (failure instanceof LimitReached) this.emit("event", { type: "change", runId: null });
+    }
 
     await this.#locked(runId, async () => {
       try {
@@ -424,7 +460,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   }
 
   async #work(run: Run, node: FlowNode, signal: AbortSignal): Promise<unknown> {
-    const { store, workspaces, runners, config } = this.#d;
+    const { store, workspaces, config } = this.#d;
     const states = await store.nodes(run.id);
     const inputs = run.flow.edges.filter((e) => e.to === node.id)
       .map((e) => ({ node: this.#nodeOf(run, e.from), state: states.find((s) => s.nodeId === e.from)! }));
@@ -443,9 +479,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         if (!follow.threads.length) return { threads: [] };
         return this.#slots.use(async () => {
           signal.throwIfAborted();
-          const { output, usage } = await runners.run(
-            { engine: node.engine!, runId: run.id, prompt: recheckPrompt(run.pull, follow, await this.language()), schema: RECHECK_SCHEMA, model: node.model },
-            (kind, text) => this.#log(run.id, node.id, kind, text), signal);
+          const { output, usage } = await this.#askFor(run, node, recheckPrompt(run.pull, follow, await this.language()), RECHECK_SCHEMA, signal);
           return { threads: withVerdicts(follow.threads, output?.threads), usage };
         });
       }
@@ -454,9 +488,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         return this.#slots.use(async () => {
           signal.throwIfAborted();
           const known = [...(await store.known(run.pull.repo, run.pull.number)), ...(run.follow?.threads ?? []).map(({ path, line, title }) => ({ path, line, title }))];
-          const { output, usage } = await runners.run(
-            { engine: node.engine!, runId: run.id, prompt: reviewPrompt(run.pull, node.prompt!, await this.language(), !!run.follow, known), schema: REVIEW_SCHEMA, model: node.model },
-            (kind, text) => this.#log(run.id, node.id, kind, text), signal);
+          const { output, usage } = await this.#askFor(run, node, reviewPrompt(run.pull, node.prompt!, await this.language(), !!run.follow, known), REVIEW_SCHEMA, signal);
           if (!Array.isArray(output?.findings)) throw new Error("The reviewer's answer has no list of findings.");
           return { summary: String(output.summary ?? ""), findings: output.findings, usage };
         });

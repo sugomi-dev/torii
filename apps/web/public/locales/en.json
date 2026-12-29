@@ -21,6 +21,8 @@
     "openOnGitHub": "Open the review on GitHub",
     "by": "by {{author}}",
     "notConnected": "{{name}} (not connected)",
+    "noUsage": "{{name}} (no usage left)",
+    "outOfUsage": "{{name}} has no usage left. It said: “{{detail}}”",
     "cantReview_one": "{{names}} can't review yet.",
     "cantReview_other": "{{names}} can't review yet.",
     "noRepository": "Torii can't see any repository yet."
@@ -138,7 +140,7 @@
     "github": {"signedInAs": "Signed in as {{login}}", "about": "Torii reaches only the accounts below. Reviews are posted under your name, and only when you publish them.", "none": "No repository yet. Choose the ones Torii can reach. For an organization, one of its owners may have to approve.", "suspended": "suspended", "allRepositories": "all repositories", "chosenRepositories": "chosen repositories", "change": "Change", "changeLabel": "Change the access to {{account}}", "add": "Add an account or organization", "choose": "Choose repositories", "signOut": "Sign out of this browser", "permission": {"pull_requests": "Pull requests", "contents": "Code", "metadata": "Repository details"}, "access": {"read": "read only", "write": "read and write", "admin": "full control"}},
     "claude": {"usingKey": "Using an API key", "saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "remove": "Remove the key", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "checking": "Checking…", "save": "Save key", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
     "codex": {"about": "Uses your ChatGPT account.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
-    "reviewers": {"title": "Who reviews", "about": "For new reviews. If the one you chose is not connected, the other does the step.", "label": "Who reviews: {{step}}"},
+    "reviewers": {"title": "Who reviews", "about": "For new reviews. If the one you chose is not connected or has no usage left, the other does the step.", "label": "Who reviews: {{step}}"},
     "language": {"title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request", "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."}
   },
   "follow": {

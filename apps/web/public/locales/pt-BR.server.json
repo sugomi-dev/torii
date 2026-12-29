@@ -53,6 +53,7 @@
   "The {{engine}} runner stopped before finishing.": "O runner do {{engine}} parou antes de terminar.",
 
   "Running again with {{engine}}": "Rodando de novo com {{engine}}",
+  "{{from}} has no usage left, so {{to}} does this step.": "{{from}} está sem limite de uso, então {{to}} faz esta etapa.",
   "{{from}} is not connected, so {{to}} does this step.": "{{from}} não está conectado, então {{to}} faz esta etapa.",
   "Could not load the language file {{file}}.": "Não foi possível carregar o arquivo de idioma {{file}}.",
   "The code did not change since the last review.": "O código não mudou desde a última review.",

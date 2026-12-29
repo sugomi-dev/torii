@@ -38,16 +38,20 @@ const engine = z.enum(ENGINES);
 
 export function createRouter({ config, store, executor, poller, runners, accounts, claudeKey }: Services) {
   let engines: { at: number; value: Promise<Record<Engine, EngineStatus>> } | null = null;
-  const engineStatus = () => {
+  const engineStatus = async () => {
     if (!engines || Date.now() - engines.at > 30_000) {
       const all = Promise.all(ENGINES.map(async (e) => [e, await runners.status(e)] as const));
       engines = { at: Date.now(), value: all.then((list) => Object.fromEntries(list) as Record<Engine, EngineStatus>) };
     }
-    return engines.value;
+    const value = await engines.value;
+    // Not kept with the rest: it changes in the middle of a review.
+    return Object.fromEntries(ENGINES.map((e) => [e, { ...value[e], limited: value[e].ready ? runners.limited(e) : null }])) as Record<Engine, EngineStatus & { limited: string | null }>;
   };
 
-  const enginesChanged = () => {
+  /** Another account, so also another limit. */
+  const accountChanged = (engine: Engine) => {
     engines = null;
+    runners.forgetLimit(engine);
     executor.emit("event", { type: "change", runId: null });
   };
 
@@ -60,7 +64,7 @@ export function createRouter({ config, store, executor, poller, runners, account
       await setTimeout(2000, null, { ref: false });
       if (signal.aborted) return;
       if (!(await runners.status("codex")).ready) continue;
-      enginesChanged();
+      accountChanged("codex");
       return;
     }
   };
@@ -105,7 +109,7 @@ export function createRouter({ config, store, executor, poller, runners, account
       logout: authed.mutation(async () => {
         watch?.abort();
         await runners.codexLogout();
-        enginesChanged();
+        accountChanged("codex");
       }),
     }),
     setLanguage: authed.input(z.object({ language: z.enum(Object.keys(LANGUAGES) as [Language, ...Language[]]) })).mutation(async ({ input }) => {
@@ -124,9 +128,9 @@ export function createRouter({ config, store, executor, poller, runners, account
     claudeKey: t.router({
       save: authed.input(z.object({ key: z.string().trim().regex(/^[\x21-\x7e]{1,500}$/, "That is not an API key.") })).mutation(async ({ input }) => {
         await claudeKey.save(input.key);
-        enginesChanged();
+        accountChanged("claude");
       }),
-      remove: authed.mutation(async () => { await claudeKey.remove(); enginesChanged(); }),
+      remove: authed.mutation(async () => { await claudeKey.remove(); accountChanged("claude"); }),
     }),
     logout: authed.mutation(({ ctx }) => store.removeSession(ctx.session)),
 

@@ -6,7 +6,7 @@ export interface Command {
   bin: string;
   args: string[];
   /** Reads one line of the CLI's output. Returns the result when it arrives. */
-  parse: (event: any, log: Log) => { output: unknown; usage: Usage } | { error: string } | null;
+  parse: (event: any, log: Log) => { output: unknown; usage: Usage } | { error: string; limited?: boolean } | null;
 }
 
 /**
@@ -31,7 +31,9 @@ function claude(schema: unknown, _schemaPath: string, model?: string): Command {
       } else if (event.type === "system" && event.subtype === "permission_denied") log("warn", `Denied: ${event.message}`);
       else if (event.type === "result") {
         if (event.is_error || event.structured_output === undefined) {
-          return { error: event.result || event.errors?.join("; ") || `Claude Code stopped: ${event.subtype}` };
+          const error: string = event.result || event.errors?.join("; ") || `Claude Code stopped: ${event.subtype}`;
+          // Without is_error this may be the model's own text, and the code it reads can talk about limits too.
+          return { error, limited: !!event.is_error && OUT_OF_USAGE.test(error) };
         }
         const u = event.usage ?? {};
         return {
@@ -68,7 +70,7 @@ function codex(_schema: unknown, schemaPath: string, model?: string): Command {
       } else if (event.type === "item.completed" && item?.type === "command_execution") log("tool", item.command);
       else if (event.type === "turn.failed" || event.type === "error") {
         const message = event.error?.message ?? event.message ?? "Codex failed.";
-        if (event.type === "turn.failed") return { error: message };
+        if (event.type === "turn.failed") return { error: message, limited: OUT_OF_USAGE.test(message) };
         log("warn", message);
       } else if (event.type === "turn.completed") {
         try {
@@ -79,6 +81,9 @@ function codex(_schema: unknown, schemaPath: string, model?: string): Command {
     },
   };
 }
+
+/** What the CLIs say when the account ran out: a plan's limit, or an API key without credits. */
+const OUT_OF_USAGE = /usage limit|(hit|reached) your .{0,30}limit|credit balance is too low|exceeded your current quota/i;
 
 export const COMMANDS: Record<Engine, typeof claude> = { claude, codex };
 export const STATUS: Record<Engine, string[]> = { claude: ["auth", "status"], codex: ["login", "status"] };

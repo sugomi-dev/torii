@@ -8,6 +8,7 @@ const language = /^Write in (.*)\.$/m.exec(prompt)?.[1];
 if (language) writeFileSync(`${process.env.HOME}/claude-language`, language);
 const out = (e) => console.log(JSON.stringify(e));
 if (process.env.RUNNER_TOKEN || process.env.GITHUB_CLIENT_SECRET) out({ type: "result", is_error: true, result: "secrets leaked into the CLI" });
+else if (existsSync(`${process.env.HOME}/claude-limit`)) out({ type: "result", is_error: true, result: "You've hit your session limit · resets 3pm" });
 else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
 else {
   out({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "diff.patch" } }] } });

@@ -36,7 +36,7 @@ You need Docker with Compose, and a domain if it runs on a VPS.
    [Torii by Sugomi](https://github.com/apps/torii-by-sugomi).
 4. In **Settings**, install it on the repositories you choose.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
-   You can also choose who does each step; if that one is not connected, the other does it.
+   You can also choose who does each step; if that one is not connected or has no usage left, the other does it.
    - **Codex:** click **Sign in with ChatGPT**. On a VPS, the last page won't load, because it
      points to your own computer: paste its address in the settings to finish.
    - **Claude Code:** paste an API key, or sign in to it on the server with

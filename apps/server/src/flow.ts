@@ -52,3 +52,8 @@ export const REVIEWERS = [...DEFAULT_FLOW.nodes, ...FOLLOW_FLOW.nodes].filter((n
 export function flowWith(chosen: Record<string, Engine>, flow = DEFAULT_FLOW): Flow {
   return { ...flow, nodes: flow.nodes.map((n) => (n.engine ? { ...n, engine: chosen[n.id] ?? n.engine } : n)) };
 }
+
+/** With another AI in one step. The model goes, because it belongs to the AI that left. */
+export function withEngine(flow: Flow, nodeId: string, engine: Engine): Flow {
+  return { ...flow, nodes: flow.nodes.map((n) => (n.id !== nodeId || n.engine === engine ? n : { ...n, engine, model: undefined })) };
+}

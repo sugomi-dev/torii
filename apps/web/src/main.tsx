@@ -86,7 +86,9 @@ function NodePanel({ detail, nodeId, engines, act }: { detail: RunDetail; nodeId
   const [starting, setStarting] = useState(false);
   const again = canRunAgain(detail, nodeId);
   const [picked, setPicked] = useState<Engine | null>(null);
-  const usable = ENGINES.filter((e) => engines[e].ready);
+  const ready = ENGINES.filter((e) => engines[e].ready);
+  const free = ready.filter((e) => !engines[e].limited);
+  const usable = free.length ? free : ready;
   const engine = picked ?? (usable.includes(node.engine!) ? node.engine! : usable[0]);
   return (
     <section className="panel">
@@ -200,10 +202,12 @@ function App() {
   if (isSignedOut(error) && owner) return <Welcome owner={owner} />;
   if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   const missing = ENGINES.filter((e) => !state.engines[e].ready);
+  const limited = ENGINES.filter((e) => state.engines[e].limited);
   const settings = id === "settings";
   const review = settings ? null : id;
   const todo = [
     state.installations?.length === 0 && t("common.noRepository"),
+    ...limited.map((e) => t("common.outOfUsage", { name: ENGINE_NAME[e], detail: state.engines[e].limited })),
     missing.length > 0 && t("common.cantReview", { count: missing.length, names: new Intl.ListFormat(locale()).format(missing.map((e) => ENGINE_NAME[e])) }),
   ].filter(Boolean).join(" ");
   return (
@@ -211,7 +215,7 @@ function App() {
       <header>
         <a href="#" className="home-link" aria-label={t("home.homeLink")}><Logo /></a>
         <div className="row">
-          {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].ready ? "done" : "failed"}`} />{ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
+          {ENGINES.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].limited ? "waiting" : state.engines[e].ready ? "done" : "failed"}`} />{state.engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
           <span className="small soft">{state.login}</span>
           <a className="button quiet" href="#settings" aria-current={settings ? "page" : undefined}>{t("settings.title")}</a>
         </div>

@@ -144,7 +144,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
     let event: unknown;
     try { event = JSON.parse(line); } catch { return; }
     const result = command.parse(event, (kind, text) => send({ type: "log", kind, text: text.replaceAll(`${cwd}/`, "") }));
-    if (result) finish("error" in result ? { type: "error", message: result.error } : { type: "result", ...result });
+    if (result) finish("error" in result ? { type: "error", message: result.error, limited: result.limited } : { type: "result", ...result });
   });
   child.on("close", (code) => {
     finish({ type: "error", message: `${command.bin} exited with code ${code}. ${stderr.trim()}`.trim() });
