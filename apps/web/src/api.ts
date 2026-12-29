@@ -14,7 +14,11 @@ export const isSignedOut = (e: unknown) => e instanceof TRPCClientError && e.dat
 
 export const queryClient = new QueryClient({
   // The server says when something changed, so nothing goes stale by itself.
-  defaultOptions: { queries: { staleTime: Infinity, retry: (count, e) => !isSignedOut(e) && count < 2 } },
+  defaultOptions: { queries: {
+    staleTime: Infinity, retry: (count, e) => !isSignedOut(e) && count < 2,
+    // Asking again clears the error that shows the sign-in, and would throw away the code the user went to type on GitHub.
+    refetchOnWindowFocus: (query) => !isSignedOut(query.state.error), refetchOnReconnect: (query) => !isSignedOut(query.state.error),
+  } },
 });
 export const client = createTRPCClient<AppRouter>({
   links: [splitLink({ condition: (op) => op.type === "subscription", true: httpSubscriptionLink({ url: "/trpc" }), false: httpBatchLink({ url: "/trpc" }) })],
