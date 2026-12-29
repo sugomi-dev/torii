@@ -133,7 +133,7 @@ legend { padding: 0; margin-bottom: 4px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .section-head h2 { font-size: 16px; }
 .accounts li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 8px; }
-input[type="url"], input[type="password"], input[type="text"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
+input[type="url"], input[type="password"], input[type="text"], input[type="email"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
 .notice { position: sticky; top: 0; z-index: 10; margin: 0; padding: 12px 24px; background: var(--ink); }
 button.link { padding: 0; margin-right: 10px; border: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; }
 .neutral { background: var(--raised); border-color: var(--line); color: var(--paper); }
@@ -194,3 +194,13 @@ a.card:hover { border-color: var(--muted); }
   .flow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px 40px; align-items: start; }
   .flow > p { grid-column: 1 / -1; }
 }
+
+/* The way to the first review. */
+.guide { display: grid; gap: 8px; max-width: 760px; padding-block: 12px 24px; }
+.guide ol { display: grid; gap: 0; margin-top: 16px; counter-reset: guide; }
+.guide li { position: relative; display: grid; gap: 10px; padding: 0 0 32px 60px; counter-increment: guide; }
+.guide li::before { content: counter(guide); position: absolute; left: 0; top: -3px; z-index: 1; display: grid; place-items: center; width: 40px; height: 30px; background: var(--line); color: var(--paper); font: italic 800 16px "JetBrains Mono", monospace; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
+.guide li.done::before { background: var(--lime); color: var(--ink); }
+.guide li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 27px; bottom: 3px; width: 2px; background: var(--line); }
+.guide li h2 { font-size: 16px; }
+.review-link { display: grid; gap: 6px; }

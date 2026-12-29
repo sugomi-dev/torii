@@ -8,17 +8,14 @@
   "Your decision": "Sua decisão",
   "Publish": "Publicar",
   "{{engine}} in discussion": "{{engine}} na conversa",
-
   "Look for correctness bugs: wrong logic, unhandled cases, broken contracts with callers, race conditions, data loss and error handling that hides failures.": "Procure bugs: lógica errada, casos não tratados, contratos quebrados com quem chama, condições de corrida, perda de dados e tratamento de erros que esconde falhas.",
   "Look for security problems: injection, missing authentication or authorization, leaked secrets or personal data, unsafe deserialization, SSRF, path traversal and unsafe dependencies.": "Procure problemas de segurança: injeção, falta de autenticação ou autorização, vazamento de segredos ou dados pessoais, desserialização insegura, SSRF, path traversal e dependências inseguras.",
   "Look for correctness bugs and security problems in what changed since the last review.": "Procure bugs e problemas de segurança no que mudou desde a última review.",
-
   "Signed in": "Conectado",
   "Not signed in": "Não conectado",
   "Not installed": "Não instalado",
   "Runner unreachable": "Runner fora do ar",
   "Runner answered {{status}}": "O runner respondeu {{status}}",
-
   "Sign in first.": "Entre primeiro.",
   "Something went wrong. See the server's log.": "Algo deu errado. Veja o log do servidor.",
   "GitHub no longer accepts this sign-in. Sign out and in again.": "O GitHub não aceita mais este login. Saia e entre de novo.",
@@ -47,7 +44,6 @@
   "Interrupted by a restart. Ask again.": "Interrompido por um reinício. Pergunte de novo.",
   "Interrupted while publishing. Check the pull request before trying again.": "Interrompido durante a publicação. Confira a PR antes de tentar de novo.",
   "Stopped.": "Interrompido.",
-
   "That is not an API key.": "Isso não é uma chave de API.",
   "Anthropic refused this key. Copy it again from the Claude Console.": "A Anthropic recusou esta chave. Copie de novo no Claude Console.",
   "OpenAI refused this key. Copy it again from the OpenAI Platform.": "A OpenAI recusou esta chave. Copie de novo na OpenAI Platform.",
@@ -68,7 +64,6 @@
   "The reviewer's answer has no list of findings.": "A resposta do revisor não tem uma lista de pontos.",
   "Stopped after {{minutes}} minutes.": "Interrompido após {{minutes}} minutos.",
   "The {{engine}} runner stopped before finishing.": "O runner do {{engine}} parou antes de terminar.",
-
   "Running again with {{engine}}": "Rodando de novo com {{engine}}",
   "{{from}} has no usage left, so {{to}} does this step.": "{{from}} está sem limite de uso, então {{to}} faz esta etapa.",
   "{{from}} is not connected, so {{to}} does this step.": "{{from}} não está conectado, então {{to}} faz esta etapa.",
@@ -80,5 +75,12 @@
   "The AI did not write a message. Try again.": "A IA não escreveu uma mensagem. Tente de novo.",
   "Something new happened meanwhile. Another round will check it.": "Aconteceu algo novo enquanto isso. Outra rodada vai conferir.",
   "Nothing to answer in this round.": "Nada a responder nesta rodada.",
-  "Published: {{url}}": "Publicada: {{url}}"
+  "Published: {{url}}": "Publicada: {{url}}",
+  "This Torii can't send emails.": "Este Torii não consegue enviar e-mails.",
+  "Wait a minute before asking for another code.": "Espere um minuto antes de pedir outro código.",
+  "The email could not be sent. Check the address and try again in a minute.": "Não foi possível enviar o e-mail. Confira o endereço e tente de novo em um minuto.",
+  "This code is no longer valid. Ask for another one.": "Este código não vale mais. Peça outro.",
+  "That is not the code.": "O código não é esse.",
+  "That is not the link of a pull request.": "Esse não é o link de um pull request.",
+  "Torii can't see this pull request. Choose its repository first.": "O Torii não consegue ver esse pull request. Escolha antes o repositório dele."
 }

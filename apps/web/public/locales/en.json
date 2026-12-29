@@ -80,6 +80,7 @@
       "follow": "It follows up",
       "followText": "When the author answers or pushes code, every open point is checked again: fixed, not a problem, accepted or still open."
     },
+    "video": {"title": "See a real one", "text": "What the AIs say here is real. It comes from a review of a test pull request, made while we were building Torii, played again without the waits.", "label": "Recording of a review in Torii"},
     "talk": {
       "title": "Disagree with it",
       "text": "Tell the AI why a finding is wrong, or ask for another language or a softer tone. The list changes as you talk, and every change can be undone.",
@@ -111,7 +112,9 @@
     },
     "footer": {
       "by": "A tool by <a>Sugomi</a>",
-      "contact": "Contact"
+      "contact": "Contact",
+      "privacy": "Privacy",
+      "terms": "Terms"
     }
   },
   "home": {
@@ -137,7 +140,25 @@
     "failed_one": "{{steps}} failed",
     "failed_other": "{{steps}} failed",
     "following": "Waiting for the author",
-    "followingEmpty": "No published review has open findings."
+    "followingEmpty": "No published review has open findings.",
+    "link": "Or review any pull request by its link:"
+  },
+  "guide": {
+    "title": "Your first review",
+    "about": "Three steps, and the next request is read before it reaches you.",
+    "done": "Done",
+    "repositories": "Choose the repositories",
+    "repositoriesText": "Install the GitHub app where you review code. It reads code and writes reviews, and can't change code. In an organization, an owner may have to approve.",
+    "repositoriesDone": "Torii can see: {{names}}.",
+    "installed": "I already installed it",
+    "ai": "Connect an AI",
+    "aiText": "Claude Code or Codex. One is enough, and it uses your own account.",
+    "aiDone": "Ready: {{names}}.",
+    "connect": "Connect in Settings",
+    "review": "Review a pull request",
+    "reviewText": "Paste the link of one, even your own. From then on, whenever someone asks for your review, Torii starts by itself.",
+    "link": "Link of the pull request",
+    "reviewLocked": "Finish the two steps above first."
   },
   "run": {
     "cancel": "Cancel review",
@@ -256,6 +277,7 @@
     "claude": {"saved": "API key ending in <code>{{hint}}</code>. Anthropic bills its use.", "enter": "API key from the <a>Claude Console</a>. Anthropic bills its use.", "subscription": "Use a Claude subscription instead", "subscriptionHow": "Anthropic doesn't let other tools offer the Claude sign-in, so this one can't be a button. Sign in to Claude Code itself, on the server:", "thenRemove": "Then remove the key above, because it comes first."},
     "codex": {"saved": "API key ending in <code>{{hint}}</code>. OpenAI bills its use.", "enter": "API key from the <a>OpenAI Platform</a>. OpenAI bills its use.", "about": "Uses your ChatGPT account, or an API key.", "signOut": "Sign out of ChatGPT", "signIn": "Sign in with ChatGPT", "startAgain": "Start again", "finishOn": "Finish on <a>the ChatGPT page</a>. This page updates by itself.", "address": "Did it end on a page that doesn't load? Copy that page's address and paste it here:", "finish": "Finish"},
     "people": {"title": "People", "about": "Who can sign in. Each one connects their own GitHub and AIs, and nobody sees the reviews of another.", "owner": "owner", "invited": "has not signed in yet", "login": "GitHub username", "invite": "Invite", "remove": "Remove", "removeLabel": "Remove {{login}}", "removeConfirm": "Remove {{login}}, with their reviews and keys? This can't be undone."},
+    "email": {"title": "Notices by email", "about": "Get an email when a review is ready for you, or when it fails. It has the name of the pull request and a link, never code.", "on": "Sending to <b>{{address}}</b>.", "stop": "Stop the emails", "address": "Your email", "send": "Send me a code", "code": "Type the code sent to {{address}}", "confirm": "Confirm"},
     "reviewers": {"title": "Who reviews", "about": "The steps of a review, what each one looks for and who does it are in the flow.", "edit": "Edit the flow"},
     "language": {"title": "Language", "panel": "This panel", "reviews": "Reviews", "samePull": "Same as the pull request", "about": "The language of the reviews is what goes to GitHub, from the next step that runs. In the discussion, the AI answers in the language you write in."}
   },

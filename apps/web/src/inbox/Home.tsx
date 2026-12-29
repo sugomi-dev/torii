@@ -4,6 +4,8 @@ import { SEVERITIES } from "@torii/shared";
 import type { Act } from "../common/act.ts";
 import { type AppState, client } from "../common/api.ts";
 import { locale, steps, tr } from "../common/i18n.ts";
+import { Guide } from "./Guide.tsx";
+import { ReviewLink } from "./ReviewLink.tsx";
 
 type Run = AppState["runs"][number];
 const FINISHED_SHOWN = 10;
@@ -40,11 +42,12 @@ function Card({ run, now, open = 0, auto }: { run: Run; now: number; open?: numb
   );
 }
 
-function Column({ title, name, total, empty, children }: { title: string; name: string; total: number; empty: string; children: ReactNode }) {
+function Column({ title, name, total, empty, children, after }: { title: string; name: string; total: number; empty: string; children: ReactNode; after?: ReactNode }) {
   return (
     <section className={`column ${name}`}>
       <h2>{title} <span className="soft">{total}</span></h2>
       {total ? children : <p className="soft small">{empty}</p>}
+      {after}
     </section>
   );
 }
@@ -68,10 +71,13 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
   const finished = ended.filter((r) => !following.some((f) => same(r)(f.run)) && ended.find(same(r)) === r);
   const requested = state.pulls.filter((p) => ![...running, ...waiting].some((r) => r.pull.repo === p.repo && r.pull.number === p.number));
   const once = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await act(work); setBusy(null); };
+  const first = !state.runs.length;
+  if (first && !requested.length) return <main className="home">{state.poll.error && <p className="error">{tr(state.poll.error)}</p>}<Guide state={state} act={act} /></main>;
   return (
     <main className="home">
+      {first && <Guide state={state} act={act} />}
       <div className="title">
-        <h1>{t("home.title")}</h1>
+        {first ? <h2>{t("home.title")}</h2> : <h1>{t("home.title")}</h1>}
         <div className="row">
           <span className="soft small">{state.poll.lastAt ? t("home.checked", { when: ago(state.poll.lastAt, now) }) : t("home.checking")}</span>
           <button className="quiet" disabled={!!busy} onClick={() => void once("poll", () => client.checkNow.mutate())}>{t("home.checkNow")}</button>
@@ -79,7 +85,7 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
       </div>
       {state.poll.error && <p className="error">{tr(state.poll.error)}</p>}
       <div className="board">
-        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")}>
+        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")} after={!first && <ReviewLink act={act} label={t("home.link")} />}>
           {requested.map((p) => {
             const key = `${p.repo}#${p.number}`;
             return (

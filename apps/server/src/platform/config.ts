@@ -11,6 +11,14 @@ function required(name: string): string {
   return value;
 }
 
+/** Both or none: an email server refuses a sender it doesn't know. */
+function mail() {
+  const { SMTP_URL: url, MAIL_FROM: from } = process.env;
+  if (!url && !from) return null;
+  if (!url || !from) throw new Error("SMTP_URL and MAIL_FROM go together. See .env.example.");
+  return { url, from };
+}
+
 export function loadConfig() {
   const secretKey = required("SECRET_KEY");
   if (secretKey.length < 32) throw new Error("SECRET_KEY must have at least 32 characters.");
@@ -42,6 +50,8 @@ export function loadConfig() {
     includeTeams: process.env.INCLUDE_TEAM_REQUESTS === "true",
     maxReviews: Math.max(1, Number(process.env.MAX_CONCURRENT_REVIEWS ?? 2)),
     language: process.env.REVIEW_LANGUAGE || null,
+    /** Null: no notices by email. */
+    mail: mail(),
   };
 }
 

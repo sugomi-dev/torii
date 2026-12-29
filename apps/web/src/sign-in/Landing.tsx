@@ -62,6 +62,13 @@ function Languages() {
   );
 }
 
+/** Only of torii.sugomi.dev: who installs Torii elsewhere answers for it there. */
+function Legal() {
+  const { t } = useTranslation();
+  const page = locale() === "pt-BR" ? "pt-br.html" : "";
+  return <><a href={`/privacy/${page}`}>{t("landing.footer.privacy")}</a><a href={`/terms/${page}`}>{t("landing.footer.terms")}</a></>;
+}
+
 /** What Torii is, for who is not signed in. */
 export function Landing() {
   const { t } = useTranslation();
@@ -94,7 +101,13 @@ export function Landing() {
           </ol>
         </div></section>
 
-        <section className="band"><div className="wrap talk">
+        <section className="band"><div className="wrap">
+          <h2>{t("landing.video.title")}</h2>
+          <p className="lead under">{t("landing.video.text")}</p>
+          <video className="film" key={locale()} controls muted playsInline preload="none" poster={`/video/review.${locale()}.jpg`} src={`/video/review.${locale()}.webm`} aria-label={t("landing.video.label")} />
+        </div></section>
+
+        <section className="band split-line"><div className="wrap talk">
           <div>
             <h2>{t("landing.talk.title")}</h2>
             <p className="lead">{t("landing.talk.text")}</p>
@@ -129,7 +142,7 @@ export function Landing() {
       </main>
       <footer><div className="wrap">
         <span className="soft"><Trans i18nKey="landing.footer.by" components={{ a: <a href="https://sugomi.dev" /> }} /></span>
-        {OURS && <a href={CONTACT}>{t("landing.footer.contact")}</a>}
+        {OURS && <nav className="row" aria-label={t("landing.footer.contact")}><Legal /><a href={CONTACT}>{t("landing.footer.contact")}</a></nav>}
       </div></footer>
     </div>
   );

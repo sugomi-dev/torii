@@ -80,6 +80,7 @@
       "follow": "Ele acompanha",
       "followText": "Quando o autor responde ou envia código, cada ponto aberto é conferido de novo: corrigido, não é problema, aceito ou ainda aberto."
     },
+    "video": {"title": "Veja uma de verdade", "text": "O que as IAs dizem aqui é real. Vem da review de um pull request de teste, feita durante a construção do Torii e reproduzida sem as esperas.", "label": "Gravação de uma review no Torii"},
     "talk": {
       "title": "Discorde dele",
       "text": "Diga à IA por que um ponto está errado, ou peça outro idioma ou um tom mais leve. A lista muda enquanto vocês conversam, e toda mudança pode ser desfeita.",
@@ -111,7 +112,9 @@
     },
     "footer": {
       "by": "Uma ferramenta da <a>Sugomi</a>",
-      "contact": "Contato"
+      "contact": "Contato",
+      "privacy": "Privacidade",
+      "terms": "Termos"
     }
   },
   "home": {
@@ -137,7 +140,25 @@
     "failed_one": "{{steps}} falhou",
     "failed_other": "{{steps}} falharam",
     "following": "Esperando o autor",
-    "followingEmpty": "Nenhuma review publicada tem pontos em aberto."
+    "followingEmpty": "Nenhuma review publicada tem pontos em aberto.",
+    "link": "Ou revise qualquer pull request pelo link:"
+  },
+  "guide": {
+    "title": "Sua primeira review",
+    "about": "Três passos, e o próximo pedido já chega lido até você.",
+    "done": "Feito",
+    "repositories": "Escolha os repositórios",
+    "repositoriesText": "Instale o app do GitHub onde você revisa código. Ele lê código e escreve reviews, e não consegue alterar código. Em uma organização, talvez um dono precise aprovar.",
+    "repositoriesDone": "O Torii enxerga: {{names}}.",
+    "installed": "Já instalei",
+    "ai": "Conecte uma IA",
+    "aiText": "Claude Code ou Codex. Uma basta, e ela usa a sua própria conta.",
+    "aiDone": "Pronto: {{names}}.",
+    "connect": "Conectar nas Configurações",
+    "review": "Revise um pull request",
+    "reviewText": "Cole o link de um, até de um seu. Depois disso, sempre que alguém pedir a sua review, o Torii começa sozinho.",
+    "link": "Link do pull request",
+    "reviewLocked": "Termine antes os dois passos acima."
   },
   "run": {
     "cancel": "Cancelar review",
@@ -256,6 +277,7 @@
     "claude": {"saved": "Chave de API terminada em <code>{{hint}}</code>. A Anthropic cobra pelo uso.", "enter": "Chave de API do <a>Claude Console</a>. A Anthropic cobra pelo uso.", "subscription": "Usar uma assinatura do Claude", "subscriptionHow": "A Anthropic não permite que outras ferramentas ofereçam o login do Claude, por isso aqui não há um botão. Entre direto no Claude Code, no servidor:", "thenRemove": "Depois, remova a chave acima, porque ela tem prioridade."},
     "codex": {"saved": "Chave de API terminada em <code>{{hint}}</code>. A OpenAI cobra pelo uso.", "enter": "Chave de API da <a>OpenAI Platform</a>. A OpenAI cobra pelo uso.", "about": "Usa a sua conta do ChatGPT ou uma chave de API.", "signOut": "Sair do ChatGPT", "signIn": "Entrar com o ChatGPT", "startAgain": "Começar de novo", "finishOn": "Termine na <a>página do ChatGPT</a>. Esta tela se atualiza sozinha.", "address": "Terminou em uma página que não carrega? Copie o endereço dela e cole aqui:", "finish": "Concluir"},
     "people": {"title": "Pessoas", "about": "Quem pode entrar. Cada pessoa conecta o próprio GitHub e as próprias IAs, e ninguém vê as reviews de outra.", "owner": "dono", "invited": "ainda não entrou", "login": "Usuário do GitHub", "invite": "Convidar", "remove": "Remover", "removeLabel": "Remover {{login}}", "removeConfirm": "Remover {{login}}, com as reviews e as chaves? Não dá para desfazer."},
+    "email": {"title": "Avisos por e-mail", "about": "Receba um e-mail quando uma review estiver pronta para você, ou quando ela falhar. Ele traz o nome do pull request e um link, nunca código.", "on": "Enviando para <b>{{address}}</b>.", "stop": "Parar os e-mails", "address": "Seu e-mail", "send": "Me envie um código", "code": "Digite o código enviado para {{address}}", "confirm": "Confirmar"},
     "reviewers": {"title": "Quem revisa", "about": "As etapas da review, o que cada uma procura e quem faz ficam no fluxo.", "edit": "Editar o fluxo"},
     "language": {"title": "Idioma", "panel": "Este painel", "reviews": "Reviews", "samePull": "O mesmo da PR", "about": "O idioma das reviews é o que vai para o GitHub, a partir da próxima etapa que rodar. Na conversa, a IA responde no idioma em que você escreve."}
   },

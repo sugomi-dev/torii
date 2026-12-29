@@ -77,7 +77,7 @@ export function App() {
       </nav>}
       <div className="content">
         {notice && <p className="error notice" role="alert">{tr(notice)}</p>}
-        {!settings && todo && <p className="setup">{todo} <a href="#settings">{t("common.openSettings")}</a></p>}
+        {!settings && todo && (state.runs.length > 0 || id) && <p className="setup">{todo} <a href="#settings">{t("common.openSettings")}</a></p>}
         {settings ? <Settings state={state} act={act} />
           : flow ? <FlowPage state={state} act={act} />
           : review ? <RunView key={review} id={review} state={state} act={act} start={start} />

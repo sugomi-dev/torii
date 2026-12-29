@@ -99,3 +99,8 @@
   .demo-flow li > .soft { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) { html:has(.landing) { scroll-behavior: smooth; } }
+
+.landing .under { margin-top: 18px; }
+.film { display: block; width: 100%; aspect-ratio: 16 / 10; margin-top: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.landing .split-line { border-top: 1px solid var(--line); }
+.landing footer nav { display: flex; padding: 0; border: 0; overflow: visible; }

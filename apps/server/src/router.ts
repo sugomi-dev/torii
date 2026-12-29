@@ -25,7 +25,7 @@ export function createRouter({ config, people, sessions }: { config: Config; peo
         people: me.user.isOwner ? await people.list() : null,
         installations, installUrl: `${config.github.webUrl}/apps/${config.github.app.slug}/installations/new`,
         keys: await me.engines.keyHints(), engines: await me.engines.status(),
-        language: await me.preferences.language(), autopilot: await me.preferences.autopilot(),
+        language: await me.preferences.language(), autopilot: await me.preferences.autopilot(), email: await me.notices.state(),
         flows: { review: await me.flows.state("review"), follow: await me.flows.state("follow") },
         pulls: await pulls.all(),
         follows: (await follows.all()).map(({ runId, state }) => ({ runId, open: state.count, auto: !!state.auto })),

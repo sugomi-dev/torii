@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { Act } from "../common/act.ts";
 import type { AppState } from "../common/api.ts";
+import { Email } from "./Email.tsx";
 import { Engines } from "./Engines.tsx";
 import { GitHub } from "./GitHub.tsx";
 import { People } from "./People.tsx";
@@ -20,6 +21,7 @@ export function Settings({ state, act }: { state: AppState; act: Act }) {
         <div>
           <Reviewers />
           <Autopilot state={state} act={act} />
+          {state.email && <Email email={state.email} act={act} />}
           <Language state={state} act={act} />
         </div>
       </div>

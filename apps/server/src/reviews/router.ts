@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authed, engine, t } from "../api/trpc.ts";
+import { GitHubError } from "../github/client.ts";
 import { Refused } from "../platform/refused.ts";
 
 const runId = z.object({ id: z.uuid() });
@@ -23,6 +24,18 @@ export const runRouter = t.router({
     const github = (await me.accounts.get())?.github;
     if (!known || !github) throw new Refused("Unknown pull request.");
     return { id: await me.executor.start(await github.pull(repo, number)) };
+  }),
+  /** Any pull request the user points to, even one that nobody asked them to review. */
+  startLink: authed.input(z.object({ link: z.string().max(500) })).mutation(async ({ ctx: { me }, input }) => {
+    const [, repo, number] = /([\w-]+\/(?!\.\.?\/)[\w.-]+)\/pull\/(\d{1,9})(?:\D|$)/.exec(input.link) ?? [];
+    if (!repo || !number) throw new Refused("That is not the link of a pull request.");
+    const github = (await me.accounts.get())?.github;
+    if (!github) throw new Refused("GitHub is disconnected. Sign in again.");
+    const pull = await github.pull(repo, Number(number)).catch((e) => {
+      if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Refused("Torii can't see this pull request. Choose its repository first.");
+      throw e;
+    });
+    return { id: await me.executor.start(pull) };
   }),
   /** Asked by the browser while a round waits, because asking GitHub takes a moment. */
   stale: authed.input(runId).query(async ({ ctx: { me }, input }) => {

@@ -51,6 +51,8 @@ services:
       INCLUDE_TEAM_REQUESTS: ${INCLUDE_TEAM_REQUESTS:-false}
       MAX_CONCURRENT_REVIEWS: ${MAX_CONCURRENT_REVIEWS:-2}
       REVIEW_LANGUAGE: ${REVIEW_LANGUAGE:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     volumes:
       - ../apps/server/src:/app/apps/server/src:ro
       - ../apps/server/migrations:/app/apps/server/migrations:ro

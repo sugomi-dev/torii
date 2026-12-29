@@ -11,6 +11,7 @@ import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen,
 import type { Accounts } from "../github/accounts.ts";
 import { type GitHub, GitHubError } from "../github/client.ts";
 import { Refused } from "../platform/refused.ts";
+import type { Notice } from "../settings/letters.ts";
 import type { Preferences } from "../settings/preferences.ts";
 import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
 import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
@@ -27,6 +28,8 @@ interface Deps {
   webUrl: string;
   /** Waits for a turn to use an AI. */
   slot: <T>(work: () => Promise<T>) => Promise<T>;
+  /** Calls the user, who may not have the panel open. */
+  tell: (notice: Notice) => void;
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -372,6 +375,15 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       .catch((e) => console.error("Could not save a log line:", e));
   }
 
+  /** Calls the user if the review is waiting for them, and not for the autopilot. */
+  async #call(runId: string) {
+    const run = await this.#d.runs.get(runId);
+    if (run?.status !== "waiting") return;
+    const { findings, threads } = await this.#waiting(runId);
+    this.#tell("waiting", run, findings.length + threads.length);
+  }
+  #tell(kind: Notice["kind"], { id, pull: { repo, number, title } }: Run, points = 0) { this.#d.tell({ kind, id, repo, number, title, points }); }
+
   async #end(runId: string, status: Run["status"]) {
     await this.#d.runs.setStatus(runId, status);
     await this.#d.runs.skipRest(runId);
@@ -406,7 +418,9 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     if (all.includes("waiting")) await this.#d.runs.setStatus(runId, "waiting");
     else if (!all.includes("running")) {
       const last = run.flow.nodes.filter((n) => !run.flow.edges.some((e) => e.from === n.id));
-      await this.#end(runId, last.every((n) => states.get(n.id) === "done") ? "done" : "failed");
+      const done = last.every((n) => states.get(n.id) === "done");
+      await this.#end(runId, done ? "done" : "failed");
+      if (!done) this.#tell("failed", run);
       return;
     }
     this.emit("event", { type: "change", runId: runId });
@@ -438,7 +452,13 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       }
       await this.#tick(run.id);
     });
-    if ("output" in result && node.type === "approval" && !signal.aborted) await this.#autopilot(run.id);
+    if (signal.aborted) return;
+    if ("output" in result && node.type === "approval") {
+      await this.#autopilot(run.id);
+      await this.#call(run.id);
+    }
+    // Refused by GitHub. Without the autopilot, the user is looking at it.
+    if ("failure" in result && node.type === "publish" && (await this.#d.follows.get(run.pull.repo, run.pull.number))?.state.auto) await this.#call(run.id);
   }
 
   async #work(run: Run, node: FlowNode, signal: AbortSignal): Promise<unknown> {

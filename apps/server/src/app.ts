@@ -8,6 +8,7 @@ import { Slots } from "./engines/slots.ts";
 import { SignIn } from "./github/sign-in.ts";
 import type { Config } from "./platform/config.ts";
 import { connect, migrate } from "./platform/database.ts";
+import { mailer } from "./platform/mail.ts";
 import { randomToken, sha256 } from "./platform/secrets.ts";
 import { repositoriesOf } from "./repositories.ts";
 import { Workspaces } from "./reviews/workspaces.ts";
@@ -23,7 +24,7 @@ export async function createApp(config: Config) {
   const sessions = new DrizzleSessionRepository(db);
   const signIn = new SignIn(config);
   const people = new People(new DrizzleUserRepository(db), sessions, (userId) => repositoriesOf(db, userId),
-    { config, signIn, slots: new Slots(config.maxReviews), workspaces: new Workspaces(config.workspacesDir) });
+    { config, signIn, slots: new Slots(config.maxReviews), workspaces: new Workspaces(config.workspacesDir), sendMail: mailer(config.mail) });
   const router = createRouter({ config, people, sessions });
 
   const app = new Hono();

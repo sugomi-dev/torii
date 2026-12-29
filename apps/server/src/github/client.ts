@@ -74,7 +74,8 @@ export class GitHub {
   async pull(repo: string, number: number): Promise<Pull> {
     const pr = await this.#request(`/repos/${repo}/pulls/${number}`);
     return {
-      repo, number, title: pr.title, body: pr.body ?? "", url: pr.html_url, author: pr.user?.login ?? "ghost",
+      // As GitHub writes it: whoever typed it may not have cared about capitals.
+      repo: pr.base.repo?.full_name ?? repo, number, title: pr.title, body: pr.body ?? "", url: pr.html_url, author: pr.user?.login ?? "ghost",
       headSha: pr.head.sha, baseSha: pr.base.sha,
     };
   }

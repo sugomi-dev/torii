@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -81,6 +81,26 @@ const fake = createServer(async (req, res) => {
   return send({ title: `PR ${n}`, body: github.bodies[n] ?? "", html_url: "https://x", user: { login: github.authors[n] ?? "ana" }, head: { sha: github.heads[n] ?? sha.head }, base: { sha: sha.base } });
 });
 
+const letters: { to: string; raw: string }[] = [];
+/** The least of an email server. */
+const mail = createTcpServer((socket) => {
+  let to = "", raw = "", body = false;
+  socket.write("220 mail.test\r\n");
+  socket.on("error", () => {});
+  socket.on("data", (chunk) => {
+    if (body) {
+      raw += chunk;
+      if (!raw.endsWith("\r\n.\r\n")) return;
+      letters.push({ to, raw }); body = false; raw = "";
+      return socket.write("250 ok\r\n");
+    }
+    const line = String(chunk);
+    if (line.startsWith("RCPT")) to = /<(.+)>/.exec(line)![1]!;
+    if (line.startsWith("DATA")) { body = true; return socket.write("354 go\r\n"); }
+    socket.write("250 ok\r\n");
+  });
+});
+
 let config: Config;
 let torii: Awaited<ReturnType<typeof createApp>>;
 let runner: ReturnType<typeof spawn>;
@@ -138,6 +158,7 @@ beforeAll(async () => {
   execFileSync("git", [`--git-dir=${join(dir, "acme/app.git")}`, "config", "uploadpack.allowAnySHA1InWant", "true"]);
 
   await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => mail.listen(0, "127.0.0.1", r));
   const githubUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
   // The token exchange and git share one address on GitHub. Here git reads a folder.
   const realFetch = globalThis.fetch;
@@ -159,6 +180,7 @@ beforeAll(async () => {
     anthropicUrl: githubUrl, openaiUrl: githubUrl,
     runners: { claude: runnerUrl, codex: runnerUrl }, runnerToken: "runner-token",
     pollSeconds: 60, followQuietMs: 0, includeTeams: false, webDir: "", maxReviews: 2, language: null,
+    mail: { url: `smtp://127.0.0.1:${(mail.address() as AddressInfo).port}`, from: "Torii <torii@torii.test>" },
   };
   torii = await createApp(config);
 });
@@ -167,6 +189,7 @@ afterAll(async () => {
   torii?.people.stop();
   runner?.kill();
   fake.close();
+  mail.close();
   await new Promise((r) => setTimeout(r, 200));
   await torii?.close();
   await admin.unsafe(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
@@ -585,6 +608,48 @@ test("answers and new code start another round, until every finding is closed", 
   assert.equal((await rounds()).length, 4);
 });
 
+test("a confirmed address is told when a review is ready", async () => {
+  const ask = (address: string) => outcome(api.settings.askEmail.mutate({ address, locale: "en" }));
+  const confirm = (code: string) => outcome(api.settings.confirmEmail.mutate({ code }));
+  const code = () => /Subject: (\d{6}) /.exec(letters.at(-1)!.raw)![1]!;
+  const quietForAMinute = async () => {
+    const { settings } = (await owner()).data;
+    await settings.set("email_pending", JSON.stringify({ ...JSON.parse((await settings.get("email_pending"))!), sentAt: Date.now() - 61_000 }));
+  };
+  assert.deepEqual((await api.state.query()).email, { address: null, pending: null });
+  assert.equal(await ask("me@torii.test\r\nBcc: all@torii.test"), "BAD_REQUEST");
+  assert.equal(await ask("me@torii.test"), "ok");
+  assert.equal(await ask("other@torii.test"), "CONFLICT", "not one after the other");
+  assert.deepEqual([letters.length, letters[0]!.to], [1, "me@torii.test"]);
+  const first = code();
+  await Promise.all(Array.from({ length: 5 }, () => confirm("000000")));
+  assert.equal(await confirm(first), "CONFLICT", "too many guesses, even together");
+  assert.equal((await api.state.query()).email!.address, null);
+
+  await quietForAMinute();
+  assert.equal(await ask("me@torii.test"), "ok");
+  assert.equal(await confirm(code()), "ok");
+  assert.deepEqual((await api.state.query()).email, { address: "me@torii.test", pending: null });
+
+  const id = await request(165);
+  await reach(id, "waiting");
+  await until("notice", async () => letters.length === 3);
+  const { to, raw } = letters[2]!;
+  assert.equal(to, "me@torii.test");
+  assert.match(raw, /From: Torii <torii@torii\.test>/);
+  assert.ok(raw.replace(/=\r\n/g, "").includes(`${PUBLIC}/#${id}`));
+  assert.ok(!raw.includes("Subtracts"), "what was found stays in Torii");
+  await api.run.discard.mutate({ id });
+});
+
+test("a pull request is reviewed by its link", async () => {
+  const start = (link: string) => api.run.startLink.mutate({ link });
+  for (const link of ["https://github.com/acme/app", "https://github.com/../app/pull/1", "https://github.com/acme/../pull/1"]) assert.equal(await outcome(start(link)), "CONFLICT", link);
+  const { id } = await start("https://github.com/acme/app/pull/166/files#diff");
+  assert.deepEqual([(await reach(id, "waiting")).run.pull.repo, (await detail(id)).run.pull.number], ["acme/app", 166]);
+  await api.run.discard.mutate({ id });
+});
+
 test("the autopilot takes the rounds after the first, and approves when all is solved", async () => {
   const id = await request(170);
   await reach(id, "waiting");
@@ -594,6 +659,8 @@ test("the autopilot takes the rounds after the first, and approves when all is s
   const thread = github.threads.find((t) => t.number === 170)!;
   const rounds = async () => (await (await owner()).data.runs.list()).filter((r) => r.pull.number === 170);
   const reviews = github.reviews.length;
+  await new Promise((r) => setTimeout(r, 100));
+  const told = letters.length;
 
   await new Promise((r) => setTimeout(r, 5));
   thread.comments.nodes.push(say("ana", "Fixed!"));
@@ -617,6 +684,8 @@ test("the autopilot takes the rounds after the first, and approves when all is s
   assert.equal(github.reviews.at(-1).body, "approve: written");
   assert.equal(last.nodes.find((n: any) => n.nodeId === "approval")!.output.decision.auto.decided, true);
   assert.equal(await (await owner()).data.follows.get("acme/app", 170), null, "approved, so it is over");
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(letters.length, told, "only the first round called the user");
 });
 
 test("publishing stops to ask when the author did something meanwhile", async () => {

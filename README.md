@@ -48,13 +48,16 @@ their own.
 API keys. Plans of Claude and ChatGPT are not offered to them: the terms of both don't allow it on a server somebody else controls. You can't see
 their reviews in the panel, but whoever controls the server can reach what is in it.
 
+**Notices by email.** Set `SMTP_URL` and `MAIL_FROM` in `.env`, and each person can ask in **Settings** to be told when a review is ready or
+fails. The email has the repository, number and title of the pull request, never code or findings, and goes through the server you chose.
+
 **Updating.** The database is updated by itself when the new version starts, and there is no way back. Make a backup first.
 
 **Coolify.** Create a Postgres, then an application from the repository with the Docker Compose build pack, the
 base directory `/infra` and the file `/docker-compose.coolify.yml`. Set `DATABASE_URL` (the internal URL of that Postgres), `PUBLIC_URL` and `OWNER_LOGIN`, and give the
 `server` service your domain with port 3000: `https://torii.example.com:3000`. Leave **Connect to predefined network** off:
 only the server should reach the databases. Before the first deploy, take **Build time** off
-`DATABASE_URL`, `ANTHROPIC_API_KEY` and the two `SERVICE_HEX_*`, or their values end up in the images. To sign in to Claude Code, use the terminal of the `claude` container.
+`DATABASE_URL`, `ANTHROPIC_API_KEY`, `SMTP_URL` and the two `SERVICE_HEX_*`, or their values end up in the images. To sign in to Claude Code, use the terminal of the `claude` container.
 
 **About Claude accounts.** Torii runs the official Claude Code and never sees the credentials of a subscription:
 you sign in to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
