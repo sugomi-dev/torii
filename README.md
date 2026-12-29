@@ -28,13 +28,11 @@ review requested → checkout → bugs (Claude Code)  → merge → your decisio
 You need Docker with Compose, and a domain if it runs on a VPS.
 
 1. `cp .env.example .env` and fill it in.
-2. Start it. The `https` profile adds Caddy, which gets the certificate for your domain:
-
-   ```sh
-   docker compose up -d                   # http://localhost:3000
-   docker compose --profile https up -d   # https://your-domain
-   ```
-3. Open it and click **Create the GitHub App**. GitHub shows the app already filled in: confirm, and sign in.
+   - **Database:** Postgres runs next to Torii by default. To use your own, change `DATABASE_URL` and
+     take `postgres` out of `COMPOSE_PROFILES`. Torii creates its tables by itself, in an empty database.
+   - **HTTPS:** add `https` to `COMPOSE_PROFILES`, and Caddy gets the certificate for your domain.
+2. Start it with `docker compose up -d` and open the address in `PUBLIC_URL`.
+3. Click **Create the GitHub App**. GitHub shows the app already filled in: confirm, and sign in.
 4. Choose the repositories it can reach.
 5. Connect the reviewers in **Settings**. One is enough; a reviewer that fails doesn't stop the other.
    You can also choose who does each step; if that one is not connected, the other does it.
@@ -54,8 +52,9 @@ choosing a subscription.
 **Organizations.** Install the app on each one. If you are not an owner, GitHub sends them the request. The
 code under review is sent to Anthropic and OpenAI, so check that you are allowed to do that.
 
-**Starting over.** If you delete the app on GitHub, make Torii forget it and open the panel again:
-`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('app', 'account')"`
+**Starting over.** If you delete the app on GitHub or lose `SECRET_KEY`, make Torii forget what it saved and open the panel again:
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('app', 'account', 'claude_key')"`
+(with your own database, run that `DELETE` there)
 
 ## Security
 
@@ -73,7 +72,8 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
 - Its tokens last 8 hours and are renewed. Those tokens and your Anthropic API key are encrypted in the
   database with `SECRET_KEY`.
 
-What reaches GitHub is what you select, so read it before publishing.
+What reaches GitHub is what you select, so read it before publishing. With the autopilot on, that is only true for
+the first review: the next ones are published without you.
 
 ## Development
 

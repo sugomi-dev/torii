@@ -42,6 +42,10 @@ services:
       OWNER_LOGIN: ${OWNER_LOGIN:-}
       SECRET_KEY: development-only-development-only
       RUNNER_TOKEN: development-only
+      POLL_SECONDS: ${POLL_SECONDS:-60}
+      FOLLOW_UP_MINUTES: ${FOLLOW_UP_MINUTES:-5}
+      INCLUDE_TEAM_REQUESTS: ${INCLUDE_TEAM_REQUESTS:-false}
+      MAX_CONCURRENT_REVIEWS: ${MAX_CONCURRENT_REVIEWS:-2}
       REVIEW_LANGUAGE: ${REVIEW_LANGUAGE:-}
     volumes:
       - ./apps/server/src:/app/apps/server/src:ro
@@ -52,7 +56,7 @@ services:
   claude:
     <<: *runner
     security_opt: ["no-new-privileges:true"]
-    environment: { RUNNER_ENGINES: claude, RUNNER_TOKEN: development-only, ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
+    environment: { RUNNER_ENGINES: claude, RUNNER_TOKEN: development-only, REVIEW_TIMEOUT_MINUTES: "${REVIEW_TIMEOUT_MINUTES:-20}", ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
     volumes:
       - ./apps/runner/src:/app/apps/runner/src:ro
       - ./packages/shared/src:/app/packages/shared/src:ro
@@ -62,7 +66,7 @@ services:
   codex:
     <<: *runner
     security_opt: ["no-new-privileges:true", "seccomp=unconfined"]
-    environment: { RUNNER_ENGINES: codex, RUNNER_TOKEN: development-only, CODEX_CALLBACK_PORT: "1456" }
+    environment: { RUNNER_ENGINES: codex, RUNNER_TOKEN: development-only, REVIEW_TIMEOUT_MINUTES: "${REVIEW_TIMEOUT_MINUTES:-20}", CODEX_CALLBACK_PORT: "1456" }
     # Where ChatGPT sends the browser after the sign-in.
     ports: ["127.0.0.1:1455:1456"]
     volumes:
