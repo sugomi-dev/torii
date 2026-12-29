@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const root = join(import.meta.dirname, "../../..");
+
+/** NAME, or the content of the file in NAME_FILE, which is how Docker passes secrets. */
+function required(name: string): string {
+  const file = process.env[`${name}_FILE`];
+  const value = file ? readFileSync(file, "utf8").trim() : process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}. See .env.example.`);
+  return value;
+}
+
+export function loadConfig() {
+  const secretKey = required("SECRET_KEY");
+  if (secretKey.length < 32) throw new Error("SECRET_KEY must have at least 32 characters.");
+  return {
+    port: Number(process.env.PORT ?? 3000),
+    publicUrl: new URL(required("PUBLIC_URL")).origin,
+    ownerLogin: required("OWNER_LOGIN"),
+    secretKey,
+    databaseUrl: required("DATABASE_URL"),
+    workspacesDir: process.env.WORKSPACES_DIR ?? join(root, "data/workspaces"),
+    // serveStatic wants a path relative to where the process started.
+    webDir: relative(process.cwd(), join(root, "apps/web/dist")),
+    github: {
+      webUrl: process.env.GITHUB_WEB_URL ?? "https://github.com",
+      apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
+    },
+    runners: {
+      claude: process.env.CLAUDE_RUNNER_URL ?? "http://127.0.0.1:4000",
+      codex: process.env.CODEX_RUNNER_URL ?? "http://127.0.0.1:4000",
+    },
+    runnerToken: required("RUNNER_TOKEN"),
+    pollSeconds: Math.max(15, Number(process.env.POLL_SECONDS ?? 60)),
+    includeTeams: process.env.INCLUDE_TEAM_REQUESTS === "true",
+    maxReviews: Math.max(1, Number(process.env.MAX_CONCURRENT_REVIEWS ?? 2)),
+    language: process.env.REVIEW_LANGUAGE || null,
+  };
+}
+
+export type Config = ReturnType<typeof loadConfig>;

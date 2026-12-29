@@ -1,0 +1,83 @@
+# Development: everything, with the source mounted so each part reloads by itself. `pnpm dev`
+# Not for a real installation: the secrets here are public.
+name: torii-dev
+
+x-runner: &runner
+  build: { context: ., target: runner }
+  image: torii-dev-runner
+  init: true
+  command: node --watch apps/runner/src/main.ts
+  cap_drop: [ALL]
+  networks: [app]
+
+services:
+  web:
+    build: { context: ., target: web-deps }
+    image: torii-dev-web
+    init: true
+    working_dir: /app/apps/web
+    command: node_modules/.bin/vite --host 0.0.0.0
+    environment: { SERVER_URL: "http://server:3000" }
+    ports: ["127.0.0.1:5173:5173"]
+    volumes:
+      - ./apps/web/src:/app/apps/web/src:ro
+      - ./apps/web/index.html:/app/apps/web/index.html:ro
+      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+    networks: [app]
+
+  server:
+    build: { context: ., target: server }
+    image: torii-dev-server
+    init: true
+    command: node --watch apps/server/src/main.ts
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://torii:torii@postgres:5432/torii
+      CLAUDE_RUNNER_URL: http://claude:4000
+      CODEX_RUNNER_URL: http://codex:4000
+      PUBLIC_URL: http://localhost:5173
+      OWNER_LOGIN: ${OWNER_LOGIN:-}
+      SECRET_KEY: development-only-development-only
+      RUNNER_TOKEN: development-only
+      REVIEW_LANGUAGE: ${REVIEW_LANGUAGE:-}
+    volumes:
+      - ./apps/server/src:/app/apps/server/src:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - workspaces:/workspaces
+    networks: [app]
+
+  claude:
+    <<: *runner
+    security_opt: ["no-new-privileges:true"]
+    environment: { RUNNER_ENGINES: claude, RUNNER_TOKEN: development-only, ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
+    volumes:
+      - ./apps/runner/src:/app/apps/runner/src:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - workspaces:/workspaces:ro
+      - claude-home:/home/node/.claude
+
+  codex:
+    <<: *runner
+    security_opt: ["no-new-privileges:true", "seccomp=unconfined"]
+    environment: { RUNNER_ENGINES: codex, RUNNER_TOKEN: development-only, CODEX_CALLBACK_PORT: "1456" }
+    # Where ChatGPT sends the browser after the sign-in.
+    ports: ["127.0.0.1:1455:1456"]
+    volumes:
+      - ./apps/runner/src:/app/apps/runner/src:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - workspaces:/workspaces:ro
+      - codex-home:/home/node/.codex
+
+  postgres:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: torii, POSTGRES_PASSWORD: torii }
+    # On the host for `pnpm test`.
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U torii"], interval: 1s, retries: 30 }
+    volumes: ["postgres:/var/lib/postgresql"]
+    networks: [app]
+
+networks: { app: }
+volumes: { postgres: , workspaces: , claude-home: , codex-home: }

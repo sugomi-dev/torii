@@ -1,0 +1,91 @@
+# torii
+
+Pull requests that ask for your review get one from Claude Code and Codex first. You watch it run on a
+graph, discuss the findings with the AI, and decide what goes to GitHub, under your name.
+
+```
+review requested → checkout → bugs (Claude Code)  → merge → your decision → publish
+                            → security (Codex)              (and discussion)
+```
+
+- **Finds the work by itself.** It asks GitHub every minute for pull requests waiting for your review. No
+  webhooks and no admin rights on the repositories.
+- **Nothing is posted without you.** Pick the findings, talk them through, apply or refuse the AI's
+  changes, then comment, request changes or approve.
+- **Your accounts, your server.** One installation, one user.
+
+> Early version: the flow is fixed. A flow editor and flows per repository come next.
+
+## Install
+
+You need Docker with Compose, and a domain if it runs on a VPS.
+
+1. `cp .env.example .env` and fill it in.
+2. Start it. The `https` profile adds Caddy, which gets the certificate for your domain:
+
+   ```sh
+   docker compose up -d                   # http://localhost:3000
+   docker compose --profile https up -d   # https://your-domain
+   ```
+3. Open it and click **Create the GitHub App**. GitHub shows the app already filled in: confirm, and sign in.
+4. Choose the repositories it can reach.
+5. Connect the reviewers. One is enough; a reviewer that fails doesn't stop the other.
+   - **Codex:** click **Sign in with ChatGPT** in the panel. On a VPS, the last page won't load, because it
+     points to your own computer: paste its address in the panel to finish.
+   - **Claude Code:** set `ANTHROPIC_API_KEY` in `.env`, or run `docker compose exec claude claude /login`.
+
+Requests that were already waiting are listed with a **Review**
+   button; from then on, new ones start on their own.
+
+**About Claude accounts.** Torii runs the official Claude Code and never sees its credentials: you sign in
+to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
+ordinary, individual use. Read [their terms](https://code.claude.com/docs/en/legal-and-compliance) before
+choosing a subscription.
+
+**Organizations.** Install the app on each one. If you are not an owner, GitHub sends them the request. The
+code under review is sent to Anthropic and OpenAI, so check that you are allowed to do that.
+
+**Starting over.** If you delete the app on GitHub, make Torii forget it and open the panel again:
+`docker compose exec postgres psql -U torii -c "DELETE FROM settings WHERE key IN ('app', 'account')"`
+
+## Security
+
+A pull request is untrusted input, and it is read by an AI that can be talked into things. So:
+
+- Reviewers run in their own containers, without the GitHub token and without access to the database.
+- They can only read: the changed code and the diff, on a read-only mount. Nothing from the pull request
+  is executed. Symlinks are turned into plain files.
+- Claude Code gets only its read and search tools, kept inside that folder. Codex runs under a permission
+  profile that hides the rest of the disk, its own credentials included. That sandbox needs namespaces
+  Docker blocks by default, so the `codex` container runs with `seccomp=unconfined`, without capabilities.
+- The GitHub App is yours, not shared with other installations. It can read code and pull requests and write
+  reviews, only on the repositories you chose. It is public because GitHub doesn't let a private app be
+  installed on organizations; only `OWNER_LOGIN` can sign in.
+- Its tokens last 8 hours and are renewed. They are encrypted in the database with `SECRET_KEY`.
+
+What reaches GitHub is what you select, so read it before publishing.
+
+## Development
+
+```sh
+mise install && pnpm install
+pnpm dev     # everything in Docker, reloading as you edit: http://localhost:5173
+pnpm db      # only Postgres, enough for the tests
+pnpm test    # Vitest: real server, runner, Postgres and git; fake GitHub and AIs
+pnpm check
+```
+
+`pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data, GitHub App and AI sign-ins are separate
+from the real installation: add `-f docker-compose.dev.yml` to the Claude Code command above. After changing
+dependencies, run it again.
+
+| | |
+|---|---|
+| `apps/web` | The panel: Vite, React, React Flow |
+| `apps/server` | tRPC API, GitHub, and the executor that walks the graph: Node, Hono, Postgres |
+| `apps/runner` | Runs the Claude Code and Codex CLIs. The only part with access to them |
+| `packages/shared` | Types used by all of them |
+
+## License
+
+MIT

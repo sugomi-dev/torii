@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// Stands in for Claude Code: same output format, scripted answers.
+import { existsSync, readFileSync } from "node:fs";
+if (process.argv[2] === "auth") process.exit(0);
+const prompt = readFileSync(0, "utf8");
+const out = (e) => console.log(JSON.stringify(e));
+if (process.env.RUNNER_TOKEN || process.env.GITHUB_CLIENT_SECRET) out({ type: "result", is_error: true, result: "secrets leaked into the CLI" });
+else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
+else {
+  out({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "diff.patch" } }] } });
+  const usage = { input_tokens: 10, output_tokens: 5 };
+  const f = { path: "sum.js", line: 2, severity: "high", title: "Subtracts instead of adding", body: "Use +." };
+  const structured_output = prompt.includes("<conversation>")
+    ? { reply: "You are right.", changes: [
+        { action: "update", findingId: "f1", finding: { ...f, severity: "low" } },
+        { action: "add", findingId: null, finding: { ...f, line: null, title: "No tests" } },
+        { action: "remove", findingId: "f99", finding: null }] }
+    : { summary: `link is a plain file: ${existsSync("src/link") && readFileSync("src/link", "utf8") === "/etc/hostname"}`, findings: [f, { ...f, path: "src/sum.js", line: 900, title: "Far away", severity: "low" }] };
+  out({ type: "result", is_error: false, structured_output, usage, total_cost_usd: 0.01 });
+}

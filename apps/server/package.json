@@ -1,0 +1,25 @@
+{
+  "name": "@torii/server",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./router": "./src/router.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@torii/shared": "workspace:*",
+    "@trpc/server": "^11.37.2",
+    "hono": "^5.0.6",
+    "postgres": "^4.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@trpc/client": "^11.37.2"
+  }
+}

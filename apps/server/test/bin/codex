@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { existsSync, writeFileSync } from "node:fs";
+const account = `${process.env.HOME}/codex-account`;
+if (process.argv[3] === "status") process.exit(existsSync(account) ? 0 : 1);
+if (process.argv[2] === "login") {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    if (url.pathname === "/success") { res.end("ok"); writeFileSync(account, ""); server.close(); server.closeAllConnections(); }
+    else if (url.searchParams.get("state") !== "good") res.writeHead(400).end("State mismatch");
+    else res.writeHead(302, { location: `http://localhost:${server.address().port}/success?x=1` }).end();
+  }).listen(0, "127.0.0.1", () => console.error(`navigate to this URL to authenticate:\n\nhttps://auth.openai.com/oauth/authorize?state=good&redirect_uri=${encodeURIComponent(`http://127.0.0.1:${server.address().port}/auth/callback`)}\n`));
+  await new Promise((r) => server.on("close", r));
+  process.exit(0);
+}
+const prompt = readFileSync(0, "utf8");
+const out = (e) => console.log(JSON.stringify(e));
+if (prompt.includes("QUOTA")) out({ type: "turn.failed", error: { message: "usage limit reached" } });
+else {
+  out({ type: "item.completed", item: { type: "command_execution", command: "cat diff.patch" } });
+  out({ type: "item.completed", item: { type: "agent_message", text: JSON.stringify({ summary: "ok", findings: [{ path: "sum.js", line: 2, severity: "medium", title: "Wrong operator", body: "Second opinion." }] }) } });
+  out({ type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } });
+}
