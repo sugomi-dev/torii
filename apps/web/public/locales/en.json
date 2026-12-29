@@ -141,7 +141,9 @@
     "failed_other": "{{steps}} failed",
     "following": "Waiting for the author",
     "followingEmpty": "No published review has open findings.",
-    "link": "Or review any pull request by its link:"
+    "link": "Or review a pull request of your repositories by its link:",
+    "closed": "The Torii app is not installed in {{repo}}, so GitHub won't let you publish the review there. You can still read it here.",
+    "reviewAnyway": "Review anyway"
   },
   "guide": {
     "title": "Your first review",

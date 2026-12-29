@@ -204,3 +204,4 @@ a.card:hover { border-color: var(--muted); }
 .guide li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 27px; bottom: 3px; width: 2px; background: var(--line); }
 .guide li h2 { font-size: 16px; }
 .review-link { display: grid; gap: 6px; }
+.review-link [role="status"] { display: grid; gap: 10px; justify-items: start; margin-top: 6px; }

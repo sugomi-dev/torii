@@ -141,7 +141,9 @@
     "failed_other": "{{steps}} falharam",
     "following": "Esperando o autor",
     "followingEmpty": "Nenhuma review publicada tem pontos em aberto.",
-    "link": "Ou revise qualquer pull request pelo link:"
+    "link": "Ou revise um pull request dos seus repositórios pelo link:",
+    "closed": "O app do Torii não está instalado em {{repo}}, então o GitHub não vai deixar você publicar a review lá. Ainda dá para ler tudo aqui.",
+    "reviewAnyway": "Revisar mesmo assim"
   },
   "guide": {
     "title": "Sua primeira review",

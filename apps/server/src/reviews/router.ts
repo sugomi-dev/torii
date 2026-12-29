@@ -26,7 +26,8 @@ export const runRouter = t.router({
     return { id: await me.executor.start(await github.pull(repo, number)) };
   }),
   /** Any pull request the user points to, even one that nobody asked them to review. */
-  startLink: authed.input(z.object({ link: z.string().max(500) })).mutation(async ({ ctx: { me }, input }) => {
+  /** With no `id`, nothing started: the review could not be published there, so the user has to say `anyway`. */
+  startLink: authed.input(z.object({ link: z.string().max(500), anyway: z.boolean().default(false) })).mutation(async ({ ctx: { me }, input }) => {
     const [, repo, number] = /([\w-]+\/(?!\.\.?\/)[\w.-]+)\/pull\/(\d{1,9})(?:\D|$)/.exec(input.link) ?? [];
     if (!repo || !number) throw new Refused("That is not the link of a pull request.");
     const github = (await me.accounts.get())?.github;
@@ -35,7 +36,8 @@ export const runRouter = t.router({
       if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Refused("Torii can't see this pull request. Choose its repository first.");
       throw e;
     });
-    return { id: await me.executor.start(pull) };
+    if (!input.anyway && !(await github.installedIn(pull.repo))) return { id: null, repo: pull.repo };
+    return { id: await me.executor.start(pull), repo: pull.repo };
   }),
   /** Asked by the browser while a round waits, because asking GitHub takes a moment. */
   stale: authed.input(runId).query(async ({ ctx: { me }, input }) => {

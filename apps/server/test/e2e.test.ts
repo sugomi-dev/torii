@@ -24,7 +24,7 @@ const PUBLIC = "http://torii.test";
 const RUNNER_PORT = 20_000 + (process.pid % 20_000);
 
 const sha = { base: "", head: "", fixed: "" };
-const github = { typed: "yes", login: "me", tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true };
+const github = { typed: "yes", login: "me", installed: ["acme/app"], tokens: 0, lifetime: 28_800, requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true };
 /** Everyone else on GitHub. Their tokens don't change. */
 const others: Record<string, { id: number; requested: number[] }> = { mallory: { id: 66, requested: [] }, bob: { id: 2, requested: [] } };
 const say = (author: string, body: string) => ({ author: { login: author }, body, createdAt: new Date().toISOString(), url: "https://x/c" });
@@ -46,7 +46,8 @@ const fake = createServer(async (req, res) => {
     return send({ access_token: `gh-token-${github.tokens}`, refresh_token: `refresh-${github.tokens}`, expires_in: github.lifetime });
   }
   if (url.pathname === "/v1/models") return send({}, req.headers["x-api-key"] === "sk-ant-api-good" || req.headers.authorization === "Bearer sk-openai-bob" ? 200 : 401);
-  if (url.pathname === "/user/installations") return send({ installations: [{ account: { login: "acme" }, repository_selection: "selected", html_url: "https://x/i", suspended_at: null, permissions: { contents: "read" } }] });
+  if (url.pathname === "/user/installations") return send({ installations: [{ id: 7, account: { login: "acme" }, repository_selection: "selected", html_url: "https://x/i", suspended_at: null, permissions: { contents: "read" } }] });
+  if (url.pathname === "/user/installations/7/repositories") return send({ repositories: github.installed.map((full_name) => ({ full_name })) });
   const other = Object.keys(others).find((name) => req.headers.authorization === `Bearer token-of-${name}`);
   if (!other && req.headers.authorization !== `Bearer gh-token-${github.tokens}`) return send({ message: "Bad credentials" }, 401);
   const viewer = other ?? "me";
@@ -645,7 +646,14 @@ test("a confirmed address is told when a review is ready", async () => {
 test("a pull request is reviewed by its link", async () => {
   const start = (link: string) => api.run.startLink.mutate({ link });
   for (const link of ["https://github.com/acme/app", "https://github.com/../app/pull/1", "https://github.com/acme/../pull/1"]) assert.equal(await outcome(start(link)), "CONFLICT", link);
-  const { id } = await start("https://github.com/acme/app/pull/166/files#diff");
+  const link = "https://github.com/acme/app/pull/166/files#diff";
+  github.installed = [];
+  assert.deepEqual(await start(link), { id: null, repo: "acme/app" }, "GitHub would not take the review, so the user decides first");
+  const anyway = await api.run.startLink.mutate({ link, anyway: true });
+  await reach(anyway.id!, "waiting");
+  await api.run.discard.mutate({ id: anyway.id! });
+  github.installed = ["Acme/App"];
+  const id = (await start(link)).id!;
   assert.deepEqual([(await reach(id, "waiting")).run.pull.repo, (await detail(id)).run.pull.number], ["acme/app", 166]);
   await api.run.discard.mutate({ id });
 });

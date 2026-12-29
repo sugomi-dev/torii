@@ -52,6 +52,20 @@ export class GitHub {
     }));
   }
 
+  /** Whether the app is installed in the repository. Without it a public one can be read, but GitHub takes no review. */
+  async installedIn(repo: string): Promise<boolean> {
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    const { installations } = await this.#request("/user/installations?per_page=100");
+    const found = installations.find((i: any) => same(i.account.login ?? i.account.slug, repo.split("/")[0]!));
+    if (!found || found.suspended_at) return false;
+    if (found.repository_selection === "all") return true;
+    for (let page = 1; ; page++) {
+      const { repositories } = await this.#request(`/user/installations/${found.id}/repositories?per_page=100&page=${page}`);
+      if (repositories.some((r: any) => same(r.full_name, repo))) return true;
+      if (repositories.length < 100) return false;
+    }
+  }
+
   /** Open PRs waiting for the user's review. `complete` is false when GitHub gave up early. */
   async reviewRequests(includeTeams: boolean): Promise<{ pulls: (InboxPull & { updatedAt: number })[]; complete: boolean }> {
     const q = `is:open is:pr archived:false ${includeTeams ? "review-requested" : "user-review-requested"}:@me`;
