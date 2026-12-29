@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://torii.sugomi.dev">Website</a> ·
   <a href="#run-your-own">Run your own</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="docs/security.md">Security</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>

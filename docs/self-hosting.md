@@ -37,7 +37,8 @@ fails. The email has the repository, number and title of the pull request, never
 
 ## Updating
 
-`git pull`, then `docker compose up -d --build`. The database is updated by itself when the new version starts, and there is no way back. Make a backup first.
+Read what changed in the [changelog](../CHANGELOG.md), then `git pull` and `docker compose up -d --build`. To stay on a version instead of following `main`,
+run `git fetch --tags && git checkout v0.1.0`, with the version you want, in place of `git pull`. The database is updated by itself when the new version starts, and there is no way back. Make a backup first.
 
 ## Coolify
 

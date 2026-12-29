@@ -9,6 +9,8 @@ Bugs and ideas are welcome as issues. For anything bigger than a fix, open one b
 
 Titles of commits and pull requests follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep the undone findings`.
 
+If whoever uses Torii will notice the change, add a line to an **Unreleased** section at the top of the [changelog](CHANGELOG.md).
+
 Security problems go through [another way](SECURITY.md). What you send is under the [MIT license](LICENSE).
 
 ## Development
