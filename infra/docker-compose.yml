@@ -1,7 +1,7 @@
 name: torii
 
 x-runner: &runner
-  build: { context: ., target: runner }
+  build: { context: .., dockerfile: infra/Dockerfile, target: runner }
   image: torii-runner
   init: true
   restart: unless-stopped
@@ -13,7 +13,7 @@ x-runner: &runner
 
 services:
   server:
-    build: { context: ., target: server }
+    build: { context: .., dockerfile: infra/Dockerfile, target: server }
     image: torii-server
     init: true
     restart: unless-stopped

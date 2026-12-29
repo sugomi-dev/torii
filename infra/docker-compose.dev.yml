@@ -3,7 +3,7 @@
 name: torii-dev
 
 x-runner: &runner
-  build: { context: ., target: runner }
+  build: { context: .., dockerfile: infra/Dockerfile, target: runner }
   image: torii-dev-runner
   init: true
   command: node --watch apps/runner/src/main.ts
@@ -12,7 +12,7 @@ x-runner: &runner
 
 services:
   web:
-    build: { context: ., target: web-deps }
+    build: { context: .., dockerfile: infra/Dockerfile, target: web-deps }
     image: torii-dev-web
     init: true
     working_dir: /app/apps/web
@@ -20,15 +20,15 @@ services:
     environment: { SERVER_URL: "http://server:3000" }
     ports: ["127.0.0.1:5173:5173"]
     volumes:
-      - ./apps/web/src:/app/apps/web/src:ro
-      - ./apps/web/public:/app/apps/web/public:ro
-      - ./apps/web/index.html:/app/apps/web/index.html:ro
-      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts:ro
-      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ../apps/web/src:/app/apps/web/src:ro
+      - ../apps/web/public:/app/apps/web/public:ro
+      - ../apps/web/index.html:/app/apps/web/index.html:ro
+      - ../apps/web/vite.config.ts:/app/apps/web/vite.config.ts:ro
+      - ../packages/shared/src:/app/packages/shared/src:ro
     networks: [app]
 
   server:
-    build: { context: ., target: server }
+    build: { context: .., dockerfile: infra/Dockerfile, target: server }
     image: torii-dev-server
     init: true
     command: node --watch apps/server/src/main.ts
@@ -48,8 +48,8 @@ services:
       MAX_CONCURRENT_REVIEWS: ${MAX_CONCURRENT_REVIEWS:-2}
       REVIEW_LANGUAGE: ${REVIEW_LANGUAGE:-}
     volumes:
-      - ./apps/server/src:/app/apps/server/src:ro
-      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ../apps/server/src:/app/apps/server/src:ro
+      - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces
     networks: [app]
 
@@ -58,8 +58,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment: { RUNNER_ENGINES: claude, RUNNER_TOKEN: development-only, REVIEW_TIMEOUT_MINUTES: "${REVIEW_TIMEOUT_MINUTES:-20}", ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}" }
     volumes:
-      - ./apps/runner/src:/app/apps/runner/src:ro
-      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ../apps/runner/src:/app/apps/runner/src:ro
+      - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces:ro
       - claude-home:/home/node/.claude
 
@@ -70,8 +70,8 @@ services:
     # Where ChatGPT sends the browser after the sign-in.
     ports: ["127.0.0.1:1455:1456"]
     volumes:
-      - ./apps/runner/src:/app/apps/runner/src:ro
-      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ../apps/runner/src:/app/apps/runner/src:ro
+      - ../packages/shared/src:/app/packages/shared/src:ro
       - workspaces:/workspaces:ro
       - codex-home:/home/node/.codex
 

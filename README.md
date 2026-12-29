@@ -44,6 +44,11 @@ You need Docker with Compose, and a domain if it runs on a VPS.
 Requests that were already waiting are listed with a **Review** button; from then on, new ones start on
 their own.
 
+**Coolify.** Create a Postgres, then an application from the repository with the Docker Compose build pack, the
+base directory `/infra` and the file `/docker-compose.coolify.yml`. Set `DATABASE_URL` (the internal URL of that Postgres), `PUBLIC_URL` and `OWNER_LOGIN`, and give the
+`server` service your domain with port 3000: `https://torii.example.com:3000`. Leave **Connect to predefined network** off:
+only the server should reach the databases. To sign in to Claude Code, use the terminal of the `claude` container.
+
 **About Claude accounts.** Torii runs the official Claude Code and never sees the credentials of a subscription:
 you sign in to it directly. Anthropic asks products built on Claude to use API keys, and says subscriptions are for
 ordinary, individual use. Read [their terms](https://code.claude.com/docs/en/legal-and-compliance) before
@@ -86,7 +91,7 @@ pnpm check   # types, then the rules of sugomi.json
 ```
 
 `pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data, GitHub App and AI sign-ins are separate
-from the real installation: add `-f docker-compose.dev.yml` to the Claude Code command above. After changing
+from the real installation: add `-f infra/docker-compose.dev.yml` to the Claude Code command above. After changing
 dependencies, run it again.
 
 `pnpm check` also runs [sugomi](https://github.com/sugomi-dev/sugomi-js), set up in `sugomi.json`: unused code and
@@ -104,6 +109,7 @@ The tests tell you if a text is missing.
 | `apps/server` | tRPC API, GitHub, and the executor that walks the graph: Node, Hono, Postgres |
 | `apps/runner` | Runs the Claude Code and Codex CLIs. The only part with access to them |
 | `packages/shared` | Types used by all of them |
+| `infra` | The Dockerfile, and one compose file for each: production, Coolify and development |
 
 ## License
 

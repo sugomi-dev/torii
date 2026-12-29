@@ -5,7 +5,7 @@ import { type AppState, client } from "./api.ts";
 import { type Act, EngineSelect } from "./Decision.tsx";
 import { type Locale, LOCALE_NAMES, locale, setLocale, tr } from "./i18n.ts";
 
-const CLAUDE_LOGIN = `docker compose ${import.meta.env.DEV ? "-f docker-compose.dev.yml " : ""}exec claude claude auth login`;
+const CLAUDE_LOGIN = `docker compose ${import.meta.env.DEV ? "-f infra/docker-compose.dev.yml " : ""}exec claude claude auth login`;
 
 const Status = ({ ready, text }: { ready: boolean; text: string }) => <span className="small"><i className={`dot ${ready ? "done" : "failed"}`} />{text}</span>;
 
