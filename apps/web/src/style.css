@@ -214,6 +214,7 @@ a.card:hover { border-color: var(--muted); }
 .first { width: 100%; max-width: 860px; margin-inline: auto; padding-top: clamp(24px, 7vh, 72px); gap: 28px; }
 .first h1 { font: italic 800 26px/1.2 "JetBrains Mono", monospace; letter-spacing: -.03em; }
 .first > div:first-child { display: grid; gap: 8px; }
+.first section { display: grid; gap: 10px; }
 .missing li { display: grid; gap: 8px; justify-items: start; padding-block: 20px; border-top: 1px solid var(--line); }
 .missing h2 { font-size: 16px; }
 .requests li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; padding-block: 14px; border-top: 1px solid var(--line); }

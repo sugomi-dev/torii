@@ -23,7 +23,7 @@ export const runRouter = t.router({
   code: authed.input(runId.extend({ path: z.string().min(1).max(1000), line: z.int().positive(), around: z.int().min(0).max(50) }))
     .query(({ ctx: { me }, input: { id, path, line, around } }) => me.workspaces.excerpt(id, path, line, around)),
   start: authed.input(z.object({ repo: z.string(), number: z.int() })).mutation(async ({ ctx: { me }, input: { repo, number } }) => {
-    const known = [...(await me.data.pulls.all()), ...(await me.data.runs.list()).map((r) => r.pull)].some((p) => p.repo === repo && p.number === number);
+    const known = [...(await me.data.pulls.all()), ...me.poller.own, ...(await me.data.runs.list()).map((r) => r.pull)].some((p) => p.repo === repo && p.number === number);
     const github = (await me.account.get())?.github;
     if (!known || !github) throw new Refused("Unknown pull request.");
     return { id: await me.executor.start(await github.pull(repo, number)) };

@@ -6,6 +6,7 @@ import { Refused } from "../platform/refused.ts";
 import type { Executor } from "../reviews/executor.ts";
 import type { RunRepository } from "../reviews/repository.ts";
 import type { SettingsRepository } from "../settings/repository.ts";
+import type { InboxPull } from "../github/types.ts";
 import type { PullRepository } from "./repository.ts";
 
 interface Deps {
@@ -29,6 +30,8 @@ const SEARCH_DELAY_MS = 10 * 60_000;
 export class Poller {
   lastAt: number | null = null;
   error: string | null = null;
+  /** The open pull requests of the user, the ones that changed last first. They are only offered: nobody asked for them. */
+  own: InboxPull[] = [];
   #d: Deps;
   #busy: Promise<void> | null = null;
   /** The last thing seen on each followed pull request, and when. People push and answer in bursts. */
@@ -44,7 +47,7 @@ export class Poller {
     try {
       const account = await this.#d.account.get();
       // Settings already says that gh is not signed in.
-      if (!account) { this.error = null; return; }
+      if (!account) { this.error = null; this.own = []; return; }
       const startedAt = Date.now();
       const { pulls, complete } = await account.github.reviewRequests(await this.#d.teams());
       const known = new Set((await this.#d.pulls.all()).map((p) => `${p.repo}#${p.number}`));
@@ -64,6 +67,7 @@ export class Poller {
         for (const p of await this.#d.pulls.all()) if (!current.has(`${p.repo}#${p.number}`)) await this.#d.pulls.remove(p.repo, p.number);
         await this.#d.settings.set("last_poll", String(startedAt));
       }
+      try { this.own = (await account.github.own()).sort((a, b) => b.updatedAt - a.updatedAt); } catch (e) { failed = (e as Error).message; }
       failed = (await this.#endAll(account.github)) ?? failed;
       failed = (await this.#followAll(account.github)) ?? failed;
       this.error = failed;

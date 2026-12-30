@@ -28,7 +28,7 @@ A window opens with the panel. Keep the terminal open while you use it, or [keep
 
 The panel lists the pull requests that already wait for your review, the ones with recent activity first. Choose one and click **Start review**.
 
-If none is waiting, or to try it with another one, paste the link of a pull request. It can even be your own.
+Below are the ones you opened, if you want to know what a reviewer would say before anyone reads them. Those never start by themselves. For any other, paste its link.
 
 If `gh` or the AIs are not signed in on this computer, the panel shows what is missing instead of the list. Open **Settings** to see what was found, and the command to sign in.
 

@@ -25,7 +25,7 @@ for (const name of ["TORII_PORT", "TORII_PANEL_URL", "XDG_CONFIG_HOME", "ANTHROP
 
 const sha = { base: "", head: "", fixed: "" };
 let githubUrl = "";
-const github = { login: "me", requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, searched: "", ended: {} as Record<number, { closed_at: string; merged_at: string | null }> };
+const github = { login: "me", requested: [] as number[], own: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, searched: "", ended: {} as Record<number, { closed_at: string; merged_at: string | null }> };
 const say = (author: string, body: string) => ({ author: { login: author }, body, createdAt: new Date().toISOString(), url: "https://x/c" });
 const fake = createServer(async (req, res) => {
   let raw = "";
@@ -37,8 +37,9 @@ const fake = createServer(async (req, res) => {
   const viewer = github.login;
   if (url.pathname === "/user") return send({ login: viewer, id: 1 });
   if (url.pathname === "/search/issues") {
-    github.searched = url.searchParams.get("q")!;
-    return send({ incomplete_results: false, items: github.requested.map((number) => ({ number, title: `PR ${number}`, updated_at: github.updated[number] ?? new Date().toISOString(), user: { login: "ana" }, html_url: `https://x/${number}`, repository_url: "https://api/repos/acme/app" })) });
+    const mine = url.searchParams.get("q")!.includes("author:@me");
+    if (!mine) github.searched = url.searchParams.get("q")!;
+    return send({ incomplete_results: false, items: (mine ? github.own : github.requested).map((number) => ({ number, title: `PR ${number}`, updated_at: github.updated[number] ?? new Date().toISOString(), user: { login: mine ? viewer : "ana" }, html_url: `https://x/${number}`, repository_url: "https://api/repos/acme/app" })) });
   }
   if (url.pathname === "/graphql") {
     const { query, variables: v } = JSON.parse(raw);
@@ -222,6 +223,19 @@ test("an old request that only became visible now is listed but not reviewed", a
   assert.equal(new Date(pulls[1]!.updatedAt).toISOString(), github.updated[1]);
 });
 
+test("the pull requests of the user are offered, and never start by themselves", async () => {
+  github.updated[31] = new Date(Date.now() - 3600_000).toISOString();
+  // The last one was also asked from a team of theirs.
+  github.own = [31, 32, 7];
+  await torii.torii.poller.poll();
+  const { own, pulls, runs } = await api.state.query();
+  assert.deepEqual([own.map((p) => p.number), pulls.length, runs.length], [[32, 31], 2, 0]);
+  github.own = [];
+  await torii.torii.poller.poll();
+  assert.deepEqual((await api.state.query()).own, []);
+  await assert.rejects(api.run.start.mutate({ repo: "acme/app", number: 31 }), /Unknown pull request/);
+});
+
 test("a new request is reviewed, discussed and published", async () => {
   const id = await request(2);
   let d = await reach(id, "waiting");
@@ -328,6 +342,15 @@ test("a review of your own pull request can only comment", async () => {
   const id = await request(4);
   await reach(id, "waiting");
   assert.equal(await outcome(api.run.approve.mutate({ id, event: "APPROVE", body: "", selected: [] })), "CONFLICT");
+});
+
+test("a pull request of the user starts from the list, without its link", async () => {
+  github.own = [33];
+  await torii.torii.poller.poll();
+  const { id } = await api.run.start.mutate({ repo: "acme/app", number: 33 });
+  await reach(id, "waiting");
+  await api.run.cancel.mutate({ id });
+  github.own = [];
 });
 
 test("the browser hears about changes and logs", async () => {

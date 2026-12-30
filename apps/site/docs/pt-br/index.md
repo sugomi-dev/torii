@@ -28,7 +28,7 @@ Uma janela abre com o painel. Deixe o terminal aberto enquanto usa, ou [mantenha
 
 O painel lista os pull requests que já esperam a sua review, primeiro os que tiveram atividade recente. Escolha um e clique em **Iniciar review**.
 
-Se nenhum estiver esperando, ou para experimentar com outro, cole o link de um pull request. Pode ser até um seu.
+Abaixo ficam os que você abriu, se quiser saber o que um revisor diria antes de alguém ler. Esses nunca começam sozinhos. Para qualquer outro, cole o link.
 
 Se o `gh` ou as IAs não estiverem com o login feito neste computador, o painel mostra o que falta no lugar da lista. Abra **Configurações** para ver o que foi encontrado e o comando para fazer o login.
 

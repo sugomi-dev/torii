@@ -10,7 +10,8 @@ import type { Torii } from "./torii.ts";
 
 /** Everything the panel shows outside a review. */
 async function stateOf({ data: { runs, pulls, follows }, account, tools, engines, preferences, flows, poller }: Torii) {
-  const { lastAt, error } = poller;
+  const { lastAt, error, own } = poller;
+  const requested = await pulls.all();
   const list = await runs.list();
   const overview = await runs.overview(list.map((r) => r.id));
   const found = await tools.all();
@@ -19,7 +20,9 @@ async function stateOf({ data: { runs, pulls, follows }, account, tools, engines
     login: await account.login(), tools: found, engines: { claude: ai("claude"), codex: ai("codex") },
     language: await preferences.language(), autopilot: await preferences.autopilot(), teams: await preferences.teams(),
     flows: { review: await flows.state("review"), follow: await flows.state("follow") },
-    pulls: await pulls.all(),
+    pulls: requested,
+    // One of them can also be a request, through a team.
+    own: own.filter((p) => !requested.some((r) => r.repo === p.repo && r.number === p.number)),
     follows: (await follows.all()).map(({ runId, state }) => ({ runId, open: state.count, auto: !!state.auto })),
     runs: list.map(({ flow, follow: _follow, pull: { body: _, ...pull }, ...run }) => {
       const { statuses, severities, threads } = overview.get(run.id)!;
