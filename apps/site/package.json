@@ -1,10 +1,13 @@
 {
-  "name": "torii-site",
+  "name": "@torii/site",
+  "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vitepress dev docs",
-    "build": "vitepress build docs"
+    "build": "vitepress build docs",
+    "check": "tsc"
   },
   "devDependencies": {
     "vitepress": "1.6.4"

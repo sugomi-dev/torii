@@ -18,9 +18,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
-      # Fails on a broken link, and on a page that is missing in one of the languages.
-      - run: npm ci --no-audit --no-fund && npm run build
-        working-directory: site
+      # The site, as it is deployed. Fails on a broken link, and on a page that is missing in one of the languages.
+      - run: docker build -f apps/site/Dockerfile .
 
   test:
     runs-on: ubuntu-latest
