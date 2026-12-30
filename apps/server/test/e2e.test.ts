@@ -150,6 +150,8 @@ test("only a link of this Torii opens the panel, once, and only from the panel i
   assert.ok(session);
   assert.equal(await enter(url), "", "a link works once");
 
+  assert.equal((await torii.app.request(`${PANEL}/`, { headers: { host: new URL(PANEL).host } })).headers.get("cache-control"), "no-cache", "after an update, the browser asks for the new page");
+
   github.requested = [1];
   origin = "http://evil.test";
   assert.notEqual(await outcome(api.checkNow.mutate()), "ok");
@@ -746,7 +748,7 @@ test("what the user decides teaches, what they wrote stays, and publishing all t
   assert.deepEqual(decided().before, ["Far away"], "it knows what was turned down before");
   assert.equal(decided().decided.published.length, 0, "the review where everything was published taught nothing");
   assert.ok((await texts()).includes("user: New habit"));
-  assert.deepEqual(readdirSync(config.workspacesDir).filter((n) => n.startsWith("learn-")), []);
+  await until("the folder of the learning is gone", async () => !readdirSync(config.workspacesDir).some((n) => n.startsWith("learn-")));
   assert.ok((await api.knowledge.repos.query()).some((r) => r.repo === REPO && r.notes === 5));
 });
 
