@@ -228,6 +228,9 @@ test("a new request is reviewed, discussed and published", async () => {
   assert.deepEqual(node("approval").output.findings.map((f: any) => [f.id, f.source, f.inline]), [["f1", "Bugs, Security", true], ["f2", "Bugs", false]]);
   assert.ok((await api.run.logs.query({ id, node: "bugs" })).some((l: any) => l.text === "Read diff.patch"));
 
+  const code = (path: string, line = 2) => api.run.code.query({ id, path, line, around: 1 });
+  assert.deepEqual((await code("sum.js"))?.map((r) => [r.kind, r.number, r.text]), [["same", 1, "export function sum(a, b) {"], ["removed", null, "  return a + b;"], ["added", 2, "  return a - b;"], ["same", 3, "}"]]);
+  assert.deepEqual([await code("../diff.patch"), await code("../../raw.diff"), await code("/etc/passwd"), await code("nope.js"), await code("sum.js", 900)], [null, null, null, null, null], "only the code of the review");
   assert.equal(await outcome(api.chat.send.mutate({ id, engine: "claude", text: "Is it that bad?" })), "ok");
   assert.equal(await outcome(api.chat.send.mutate({ id, engine: "claude", text: "Hello?" })), "CONFLICT");
   d = await until("answer", async () => { const x = await detail(id); return x.messages.at(-1)?.status === "done" && x; });

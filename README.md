@@ -51,7 +51,7 @@ It starts with the computer on Linux (it needs systemd), when you sign in on mac
 
 1. **It notices.** Torii asks GitHub every minute for pull requests waiting for you.
 2. **The AIs read.** Each step looks for one thing, with the AI you choose. They run side by side, and you can watch what each one opens.
-3. **You decide.** Pick the findings that matter and publish them as a comment, a request for changes or an approval.
+3. **You decide.** See each finding next to its code, pick the ones that matter and publish them as a comment, a request for changes or an approval.
 4. **It follows up.** When the author answers or pushes, every open finding is checked again: fixed, not a problem,
    accepted or still open. Torii drafts the answers.
 

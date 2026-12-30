@@ -19,6 +19,9 @@ export const runRouter = t.router({
     return { run, nodes, messages, own, rounds, openThreads: follow?.runId === run.id ? follow.state.count : 0, auto: follow ? !!follow.state.auto : null };
   }),
   logs: authed.input(runId.extend({ node: z.string() })).query(({ ctx: { me }, input }) => me.data.logs.of(input.id, input.node)),
+  /** The code around a finding, while the review is open. */
+  code: authed.input(runId.extend({ path: z.string().min(1).max(1000), line: z.int().positive(), around: z.int().min(0).max(50) }))
+    .query(({ ctx: { me }, input: { id, path, line, around } }) => me.workspaces.excerpt(id, path, line, around)),
   start: authed.input(z.object({ repo: z.string(), number: z.int() })).mutation(async ({ ctx: { me }, input: { repo, number } }) => {
     const known = [...(await me.data.pulls.all()), ...(await me.data.runs.list()).map((r) => r.pull)].some((p) => p.repo === repo && p.number === number);
     const github = (await me.account.get())?.github;

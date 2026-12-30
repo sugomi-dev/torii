@@ -383,5 +383,11 @@
     "debateHint": "Pergunte de onde isto veio ou diga o que está errado. A IA confere no código principal e ajusta a anotação quando você corrige.",
     "debateExample": "Isso ainda vale? Mudamos os erros para outro arquivo",
     "changedTo": "A anotação agora diz:"
+  },
+  "code": {
+    "title": "Código de {{path}}",
+    "onGitHub": "Abrir o arquivo no GitHub",
+    "more": "Mostrar mais linhas",
+    "less": "Mostrar menos linhas"
   }
 }

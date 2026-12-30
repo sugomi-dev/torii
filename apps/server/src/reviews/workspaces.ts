@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { Pull } from "@torii/shared";
-import { type ParsedDiff, parseDiff } from "./diff.ts";
+import { type ParsedDiff, type Row, excerpt, parseDiff } from "./diff.ts";
 
 const exec = promisify(execFile);
+/** Bigger ones are not written by hand. */
+const FILE_BYTES = 2_000_000;
 /** How long the main code of a repository waits for another question. */
 const KEEP_MAIN_MS = 15 * 60_000;
 
@@ -40,6 +42,19 @@ export class Workspaces {
     await Promise.all(left.map((name) => this.remove(name)));
   }
   async diff(runId: string): Promise<ParsedDiff> { return parseDiff(await readFile(join(this.dir(runId), "raw.diff"), "utf8")); }
+
+  /** The lines around a finding. Null when there is nothing to show: the path came from an AI, and the folder may be gone. */
+  async excerpt(runId: string, path: string, line: number, around: number): Promise<Row[] | null> {
+    const src = join(this.view(runId), "src");
+    const file = resolve(src, path);
+    if (!file.startsWith(src + sep)) return null;
+    try {
+      const stat = await lstat(file);
+      if (!stat.isFile() || stat.size > FILE_BYTES) return null;
+      const source = await readFile(file, "utf8");
+      return source.includes("\0") ? null : excerpt(source, (await this.diff(runId)).changes.get(path), line, around);
+    } catch { return null; }
+  }
 
   /** Git with the settings and the folders of a run, and nothing of the user. */
   async #in(runId: string, signal: AbortSignal, config: Record<string, string> = {}) {

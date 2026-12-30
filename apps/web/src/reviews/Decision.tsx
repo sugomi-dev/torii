@@ -31,6 +31,7 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
   const verify = run.flow.nodes.find((n) => n.type === "verify");
   const unchecked = verify && nodes.find((n) => n.nodeId === verify.id)?.status === "failed";
   const out = ruledOut(run.flow, nodes);
+  const place = { runId: run.id, open: run.status === "running" || run.status === "waiting", pull: run.pull };
   const findings: Finding[] = state.output?.findings ?? [];
   const follow = !!run.follow;
   const [threads, editThread] = useThreads(run.id, state.output?.threads ?? []);
@@ -105,7 +106,7 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
             <li key={f.id}>
               <input type="checkbox" aria-label={t("finding.include", { title: f.title })} checked={selected.includes(f)} disabled={!open}
                 onChange={() => setLeft((s) => { const next = new Set(s); if (!next.delete(f.id)) next.add(f.id); return next; })} />
-              <FindingView f={f} changed={changed.has(f.id)} />
+              <FindingView f={f} changed={changed.has(f.id)} place={place} />
             </li>
           ))}
         </ul>
@@ -114,7 +115,7 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
             <summary>{t("verify.title", { count: out.length })}</summary>
             <p className="soft small">{t("verify.about")}</p>
             <ul className="findings">
-              {out.map((f) => <li key={f.id}><RuledOutView f={f} restore={open && !editing ? () => void act(() => client.run.restore.mutate({ id: run.id, finding: f.id })) : undefined} /></li>)}
+              {out.map((f) => <li key={f.id}><RuledOutView f={f} place={place} restore={open && !editing ? () => void act(() => client.run.restore.mutate({ id: run.id, finding: f.id })) : undefined} /></li>)}
             </ul>
           </details>
         )}

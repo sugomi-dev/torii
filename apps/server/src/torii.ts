@@ -26,6 +26,7 @@ export class Torii {
   readonly engines: Engines;
   readonly executor: Executor;
   readonly poller: Poller;
+  readonly workspaces: Workspaces;
   #workspacesDir: string;
 
   constructor(data: Repositories, config: Config) {
@@ -39,7 +40,7 @@ export class Torii {
     this.account = new Account(this.tools, config.github.apiUrl);
     this.engines = new Engines(this.tools, config.reviewTimeoutMs);
     const slots = new Slots(config.maxReviews);
-    const workspaces = new Workspaces(config.workspacesDir, async () => (await this.tools.program("git")).path);
+    const workspaces = this.workspaces = new Workspaces(config.workspacesDir, async () => (await this.tools.program("git")).path);
     this.executor = new Executor({
       runs, logs, messages, follows, knowledge: this.knowledge, preferences: this.preferences, flows: this.flows, account: this.account, engines: this.engines,
       workspaces, webUrl: config.github.webUrl, slot: (work) => slots.use(work),
