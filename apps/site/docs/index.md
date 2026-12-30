@@ -37,7 +37,7 @@ If one of the first two is not done, open **Settings**. It shows what was found,
 The review takes a few minutes. You can close the panel meanwhile: what counts is that Torii is running. When it is ready, the review goes to **Waiting for you**, and nothing was posted on GitHub yet. [Deciding a review](./reviews) shows what to do from there.
 
 ::: info The first one takes longer
-In the first review of a repository, an AI also studies its main code, to know how the project works. See [what it learns](./repositories).
+In the first review of a repository, an AI also studies its main code and writes notes about how the project works, which guide this review and the next ones. See [how that is done, and where to check it](./repositories).
 :::
 
 ## From then on

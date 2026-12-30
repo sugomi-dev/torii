@@ -37,7 +37,7 @@ Se um dos dois primeiros não estiver feito, abra **Configurações**. Lá apare
 A review leva alguns minutos. Você pode fechar o painel enquanto isso: o que conta é o Torii estar rodando. Quando ela termina, vai para **Esperando você**, e nada foi publicado no GitHub ainda. [Decidir uma review](./reviews) mostra o que fazer a partir daí.
 
 ::: info A primeira demora mais
-Na primeira review de um repositório, uma IA também estuda o código principal, para saber como o projeto funciona. Veja [o que ele aprende](./repositories).
+Na primeira review de um repositório, uma IA também estuda o código principal e anota como o projeto funciona, para orientar esta review e as seguintes. Veja [como isso é feito e onde conferir](./repositories).
 :::
 
 ## Daí em diante
