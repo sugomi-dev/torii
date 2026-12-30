@@ -5,6 +5,7 @@ import { Flows } from "./flows/flows.ts";
 import { Account } from "./github/account.ts";
 import { Poller } from "./inbox/poller.ts";
 import { Knowledge } from "./knowledge/knowledge.ts";
+import { Talks } from "./knowledge/talks.ts";
 import type { Config } from "./platform/config.ts";
 import { Refused } from "./platform/refused.ts";
 import type { Repositories } from "./repositories.ts";
@@ -19,6 +20,7 @@ export class Torii {
   readonly preferences: Preferences;
   readonly flows: Flows;
   readonly knowledge: Knowledge;
+  readonly talks: Talks;
   readonly tools: Tools;
   readonly account: Account;
   readonly engines: Engines;
@@ -37,11 +39,20 @@ export class Torii {
     this.account = new Account(this.tools, config.github.apiUrl);
     this.engines = new Engines(this.tools, config.reviewTimeoutMs);
     const slots = new Slots(config.maxReviews);
+    const workspaces = new Workspaces(config.workspacesDir, async () => (await this.tools.program("git")).path);
     this.executor = new Executor({
       runs, logs, messages, follows, knowledge: this.knowledge, preferences: this.preferences, flows: this.flows, account: this.account, engines: this.engines,
-      workspaces: new Workspaces(config.workspacesDir, async () => (await this.tools.program("git")).path), webUrl: config.github.webUrl, slot: (work) => slots.use(work),
+      workspaces, webUrl: config.github.webUrl, slot: (work) => slots.use(work),
     });
     this.executor.setMaxListeners(0);
+    this.talks = new Talks({
+      kept: data.knowledge, engines: this.engines, changed: () => this.changed(),
+      code: async (repo, signal) => {
+        const account = await this.account.get();
+        if (!account) throw new Refused("gh is not signed in. Run: gh auth login");
+        return workspaces.main(repo, config.github.webUrl, account.token, signal);
+      },
+    });
     this.poller = new Poller({ pulls, runs, follows, settings, account: this.account, executor: this.executor, teams: () => this.preferences.teams(), quietMs: config.followQuietMs });
   }
 
@@ -66,5 +77,5 @@ export class Torii {
 
   /** Tells the panel that something outside a review is different. */
   changed() { this.executor.emit("event", { type: "change", runId: null }); }
-  stop() { this.executor.stop(); }
+  stop() { this.executor.stop(); this.talks.stop(); }
 }

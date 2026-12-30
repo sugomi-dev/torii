@@ -1,8 +1,11 @@
 import { and, asc, count, eq, ne } from "drizzle-orm";
+import type { Note, NoteMessage, NoteSource } from "@torii/shared";
 import type { Db } from "../platform/database.ts";
 import type { KnowledgeRepository, Origin } from "./repository.ts";
 import type { Lessons } from "./rules.ts";
-import { notes, studies } from "./schema.ts";
+import { noteMessages, notes, studies } from "./schema.ts";
+
+const toNote = ({ id, text, source, runId, number, at }: typeof notes.$inferSelect): Note => ({ id, text, source, from: runId && number ? { id: runId, number } : null, at: at.getTime() });
 
 export class DrizzleKnowledgeRepository implements KnowledgeRepository {
   #db: Db;
@@ -20,8 +23,7 @@ export class DrizzleKnowledgeRepository implements KnowledgeRepository {
     return study?.studiedAt.getTime() ?? null;
   }
   async notes(repo: string) {
-    const rows = await this.#db.select().from(notes).where(this.#of(repo)).orderBy(asc(notes.id));
-    return rows.map(({ id, text, source, runId, number, at }) => ({ id, text, source, from: runId && number ? { id: runId, number } : null, at: at.getTime() }));
+    return (await this.#db.select().from(notes).where(this.#of(repo)).orderBy(asc(notes.id))).map(toNote);
   }
   async removed(repo: string) { return (await this.#db.select({ text: notes.text }).from(notes).where(this.#of(repo, true)).orderBy(asc(notes.id))).map((n) => n.text); }
 
@@ -47,7 +49,28 @@ export class DrizzleKnowledgeRepository implements KnowledgeRepository {
 
   async add(repo: string, text: string) { await this.#db.insert(notes).values({ repo, text, source: "user", at: new Date(), removed: false }); }
   async edit(id: number, text: string) {
-    await this.#db.update(notes).set({ text, source: "user", runId: null, number: null, at: new Date() }).where(and(eq(notes.id, id), eq(notes.removed, false)));
+    await this.#db.update(notes).set({ text, source: "user", at: new Date() }).where(and(eq(notes.id, id), eq(notes.removed, false)));
   }
   async remove(id: number) { await this.#db.update(notes).set({ removed: true }).where(eq(notes.id, id)); }
+
+  async note(id: number) {
+    const [row] = await this.#db.select().from(notes).where(and(eq(notes.id, id), eq(notes.removed, false)));
+    return row ? { repo: row.repo, note: toNote(row) } : null;
+  }
+  async replace(id: number, before: string, after: string, source: NoteSource) {
+    const done = await this.#db.update(notes).set({ text: after, source, at: new Date() })
+      .where(and(eq(notes.id, id), eq(notes.text, before), eq(notes.removed, false))).returning({ id: notes.id });
+    return done.length > 0;
+  }
+  async talk(noteId: number) {
+    return (await this.#db.select().from(noteMessages).where(eq(noteMessages.noteId, noteId)).orderBy(asc(noteMessages.id))).map(({ noteId: _, ...m }) => m);
+  }
+  async say(noteId: number, { role, engine, text, status }: Pick<NoteMessage, "role" | "engine" | "text" | "status">) {
+    const [made] = await this.#db.insert(noteMessages).values({ noteId, role, engine, text, status }).returning({ id: noteMessages.id });
+    return made!.id;
+  }
+  async settle(messageId: number, message: Partial<Pick<NoteMessage, "engine" | "text" | "status" | "change">>) {
+    await this.#db.update(noteMessages).set(message).where(eq(noteMessages.id, messageId));
+  }
+  async failTalks(text: string) { await this.#db.update(noteMessages).set({ status: "failed", text }).where(eq(noteMessages.status, "running")); }
 }

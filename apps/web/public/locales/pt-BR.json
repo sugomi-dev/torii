@@ -359,7 +359,7 @@
     "count_one": "{{count}} anotação",
     "count_other": "{{count}} anotações",
     "all": "Todos os repositórios",
-    "useOf": "As IAs recebem estas anotações em toda review deste repositório. Corrija o que estiver errado: o que você escreve ou remove, o Torii não muda de volta.",
+    "useOf": "As IAs recebem estas anotações em toda review deste repositório. Corrija o que estiver errado: o que você escreve ou exclui, o Torii não muda de volta.",
     "studied": "Código estudado em {{when}}.",
     "due": "A próxima primeira review de uma PR vai estudar o código.",
     "studyAgain": "Estudar o código de novo",
@@ -369,7 +369,7 @@
       "user": "Escrita por você"
     },
     "edit": "Editar",
-    "remove": "Remover",
+    "remove": "Excluir",
     "save": "Salvar",
     "cancel": "Cancelar",
     "add": "Adicionar",
@@ -377,6 +377,11 @@
     "example": "As migrations são revisadas por outro time: não aponte.",
     "link": "O que o Torii sabe deste repositório",
     "step": "O Torii leu o código principal do repositório, sem esta PR, para saber como o projeto funciona. Ele faz isso na primeira review, e de novo depois de um mês.",
-    "seeOrFix": "Ver ou corrigir as anotações"
+    "seeOrFix": "Ver ou corrigir as anotações",
+    "debate": "Debater",
+    "closeDebate": "Fechar debate",
+    "debateHint": "Pergunte de onde isto veio ou diga o que está errado. A IA confere no código principal e ajusta a anotação quando você corrige.",
+    "debateExample": "Isso ainda vale? Mudamos os erros para outro arquivo",
+    "changedTo": "A anotação agora diz:"
   }
 }

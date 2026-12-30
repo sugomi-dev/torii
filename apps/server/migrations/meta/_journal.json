@@ -15,6 +15,13 @@
       "when": 1798635432688,
       "tag": "0001_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798635870869,
+      "tag": "0002_note-discussions",
+      "breakpoints": true
     }
   ]
 }

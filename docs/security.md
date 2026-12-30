@@ -16,6 +16,7 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
 - The study reads the code from before the pull request, so its author can't write the notes.
 - After that, only what you select, change or say in the discussion teaches. The AI that turns it into notes sees no code and nothing of the pull request
   except the titles and files of the findings. Those come from an AI that read the code, so look at **Repositories** now and then.
+- When you discuss a note, the AI reads the main code of the repository, never a pull request. That copy is removed 15 minutes after the last question, or when Torii starts again.
 - What you wrote or removed is never changed by an AI. What the autopilot decides teaches nothing.
 
 **Your accounts**

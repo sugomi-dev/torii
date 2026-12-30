@@ -9,7 +9,7 @@ const PER_REVIEW = 5;
 const PER_STUDY = 20;
 
 /** One line, so that a note can't look like something else in a prompt or in the log. */
-const clean = (text: unknown) => (typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, NOTE_LIMITS.text) : "");
+export const clean = (text: unknown) => (typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, NOTE_LIMITS.text) : "");
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The notes of a study, without what is already known or was taken out by the user. */

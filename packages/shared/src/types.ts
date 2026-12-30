@@ -62,6 +62,16 @@ export interface Note {
   from: { id: string; number: number } | null;
   at: number;
 }
+/** What was said about one note. */
+export interface NoteMessage {
+  id: number;
+  role: "user" | "assistant";
+  engine: Engine;
+  text: string;
+  status: "running" | "done" | "failed";
+  /** What the answer did to the note. `source` is what it was before. */
+  change: { before: string; after: string; source: NoteSource; undone: boolean } | null;
+}
 export const NOTE_LIMITS = { notes: 40, text: 400 };
 
 export type NodeType = "checkout" | "study" | "review" | "recheck" | "merge" | "verify" | "approval" | "publish";

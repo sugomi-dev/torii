@@ -762,3 +762,37 @@ test("a study that fails doesn't stop the review, and is tried again in the next
   for (const r of both) assert.equal(r.nodes.find((n: any) => n.nodeId === "study")!.status, "done");
   assert.equal((await api.knowledge.about.query({ repo: "acme/app" })).due, false);
 });
+
+test("a note can be discussed, and the discussion changes it", async () => {
+  const REPO = "newer/app";
+  const notes = async () => (await api.knowledge.about.query({ repo: REPO })).notes;
+  const before = (await notes()).find((n) => n.source === "study")!;
+  const { id } = before;
+  const now = async () => (await notes()).find((n) => n.id === id)!;
+  const say = async (text: string) => {
+    await api.knowledge.say.mutate({ id, text });
+    return until("answer", async () => { const m = (await api.knowledge.talk.query({ id })).at(-1)!; return m.status !== "running" && m; });
+  };
+  const asked = await say("Is it so?");
+  assert.deepEqual([asked.status, asked.text, asked.change], ["done", "main has the fix: true", null], "it reads the main code, and a question changes nothing");
+  assert.deepEqual(await now(), before);
+
+  const told = await say("Say: It is so.");
+  assert.deepEqual([(await now()).text, (await now()).source, told.change?.before], ["It is so.", "user", before.text]);
+  const undo = (message: number) => outcome(api.knowledge.undo.mutate({ id, message }));
+  assert.deepEqual([await undo(told.id), await undo(told.id), await undo(asked.id)], ["ok", "CONFLICT", "CONFLICT"]);
+  assert.deepEqual([(await now()).text, (await now()).source], [before.text, "study"], "back to what it was");
+
+  const twice = await say("Say: Twice.");
+  await api.knowledge.edit.mutate({ id, text: "Edited" });
+  assert.equal(await undo(twice.id), "CONFLICT", "undoing would drop the later edit");
+
+  await api.knowledge.say.mutate({ id, text: "WAIT" });
+  await until("hanging", async () => existsSync(join(home, "talking")));
+  assert.equal(await outcome(api.knowledge.say.mutate({ id, text: "And?" })), "CONFLICT", "one answer at a time");
+  await api.knowledge.stop.mutate({ id });
+  await until("stopped", async () => (await api.knowledge.talk.query({ id })).at(-1)!.text === "Stopped.");
+  assert.equal(readdirSync(config.workspacesDir).filter((n) => n.startsWith("main-")).length, 1, "the code is downloaded once");
+  await api.knowledge.remove.mutate({ id });
+  assert.equal(await outcome(api.knowledge.say.mutate({ id, text: "Still there?" })), "CONFLICT");
+});

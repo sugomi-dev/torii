@@ -28,6 +28,13 @@ export class Engines {
   /** The ones that can work, whatever usage they have left. */
   async ready(): Promise<Engine[]> { return (await Promise.all(ENGINES.map(async (e) => ((await this.#tools.state(e)).ready ? [e] : [])))).flat(); }
 
+  /** The AIs that can work now: connected and with usage left. If all ran out, the connected ones: it may be back. */
+  async able(): Promise<Engine[]> {
+    const ready = await this.ready();
+    const free = ready.filter((e) => !this.limited(e));
+    return free.length ? free : ready;
+  }
+
   /** What the AI said when it ran out of usage, while that is recent. */
   limited(engine: Engine): string | null {
     const limit = this.#limits.get(engine);

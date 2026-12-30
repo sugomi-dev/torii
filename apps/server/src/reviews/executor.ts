@@ -67,21 +67,13 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     };
   }
 
-  /** The AIs that can work now: connected and with usage left. If all ran out, the connected ones: it may be back. */
-  async #able(): Promise<Engine[]> {
-    const { engines } = this.#d;
-    const ready = await engines.ready();
-    const free = ready.filter((e) => !engines.limited(e));
-    return free.length ? free : ready;
-  }
-
   /** Asks an AI, and another one if this one runs out of usage. `moving` is called before that. */
   async #ask(job: Job, log: (kind: LogLine["kind"], text: string) => void, signal: AbortSignal, moving: (to: Engine) => Promise<void>) {
     const { engines } = this.#d;
     try { return await engines.run(job, log, signal); } catch (e) {
       if (!(e instanceof LimitReached)) throw e;
       this.emit("event", { type: "change", runId: null });
-      const other = (await this.#able()).find((x) => x !== job.engine && !engines.limited(x));
+      const other = (await engines.able()).find((x) => x !== job.engine && !engines.limited(x));
       if (!other || signal.aborted) throw e;
       log("warn", e.message);
       log("warn", `${ENGINE_NAME[job.engine]} has no usage left, so ${ENGINE_NAME[other]} does this step.`);
@@ -114,7 +106,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     const { engines } = this.#d;
     const again = await this.#followUp(pull);
     const kind: FlowKind = again ? "follow" : "review";
-    const able = await this.#able();
+    const able = await engines.able();
     const study = kind === "review" && (await this.#d.knowledge.due(pull.repo)) ? able[0] ?? "claude" : undefined;
     const flow = flowOf(kind, await this.#d.flows.steps(kind), study);
     // A step whose AI is not connected or has no usage left goes to one that can do it, instead of failing.
@@ -186,7 +178,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   /** Writes the text that opens the review, from what is about to be published. Changes nothing. */
   async writeMessage(runId: string, decision: Decision): Promise<string> {
     const { run, node, findings, threads } = await this.#waiting(runId);
-    const [engine] = await this.#able();
+    const [engine] = await this.#d.engines.able();
     if (!engine) throw new Refused("No AI is connected.");
     const decided = threads.map((t) => ({ ...t, close: false, reply: "", ...decision.threads.find((d) => d.id === t.id) }));
     const prompt = messagePrompt(run.pull, decision.event, findings.filter((f) => decision.selected.includes(f.id)), decided, decision.body.trim(), await this.#d.preferences.language());
@@ -512,7 +504,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       if (!decided) return;
       await knowledge.turn(repo, () => this.#d.slot(() => workspaces.withNothing(async (dir) => {
         signal.throwIfAborted();
-        const [engine] = await this.#able();
+        const [engine] = await this.#d.engines.able();
         if (!engine) throw new Error("No AI is connected.");
         this.#log(run.id, node.id, "info", "Learning from what you decided");
         const [notes, removed] = [await knowledge.notes(repo), await knowledge.removed(repo)];

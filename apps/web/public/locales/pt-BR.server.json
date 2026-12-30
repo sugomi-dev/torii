@@ -83,5 +83,8 @@
   "Corrected: {{note}}": "Corrigiu: {{note}}",
   "Forgot: {{note}}": "Esqueceu: {{note}}",
   "Nothing new to learn from this review.": "Nada novo a aprender com esta review.",
-  "Could not learn from this review: {{reason}}": "Não foi possível aprender com esta review: {{reason}}"
+  "Could not learn from this review: {{reason}}": "Não foi possível aprender com esta review: {{reason}}",
+  "This note is gone.": "Esta anotação não existe mais.",
+  "This note changed meanwhile. Ask again.": "Esta anotação mudou enquanto isso. Pergunte de novo.",
+  "This note changed again after that.": "Esta anotação mudou de novo depois disso."
 }
