@@ -65,6 +65,18 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
   const finished = ended.filter((r) => !following.some((f) => same(r)(f.run)) && ended.find(same(r)) === r);
   const requested = state.pulls.filter((p) => ![...running, ...waiting].some((r) => r.pull.repo === p.repo && r.pull.number === p.number));
   const once = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await act(work); setBusy(null); };
+  const own = state.own.filter((p) => !state.runs.some((r) => r.pull.repo === p.repo && r.pull.number === p.number));
+  const offer = (p: AppState["pulls"][number]) => {
+    const key = `${p.repo}#${p.number}`;
+    return (
+      <div key={key} className="card">
+        <a className="soft small" href={p.url} target="_blank" rel="noreferrer">{key}</a>
+        <strong>{p.title}</strong>
+        <span className="soft small">{t("common.by", { author: p.author })}{p.updatedAt > 0 && ` · ${ago(p.updatedAt, now)}`}</span>
+        <button disabled={!!busy} onClick={() => void once(key, () => client.run.start.mutate({ repo: p.repo, number: p.number }))}>{busy === key ? t("home.starting") : t("home.review")}</button>
+      </div>
+    );
+  };
   if (!state.runs.length) return <FirstUse state={state} act={act} now={now} />;
   return (
     <main className="home">
@@ -77,18 +89,8 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
       </div>
       {state.poll.error && <p className="error">{tr(state.poll.error)}</p>}
       <div className="board">
-        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")} after={<ReviewLink act={act} label={t("home.link")} />}>
-          {requested.map((p) => {
-            const key = `${p.repo}#${p.number}`;
-            return (
-              <div key={key} className="card">
-                <a className="soft small" href={p.url} target="_blank" rel="noreferrer">{key}</a>
-                <strong>{p.title}</strong>
-                <span className="soft small">{t("common.by", { author: p.author })}{p.updatedAt > 0 && ` · ${ago(p.updatedAt, now)}`}</span>
-                <button disabled={!!busy} onClick={() => void once(key, () => client.run.start.mutate({ repo: p.repo, number: p.number }))}>{busy === key ? t("home.starting") : t("home.review")}</button>
-              </div>
-            );
-          })}
+        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")} after={<>{own.length > 0 && <><h3 className="soft small">{t("home.own")}</h3>{own.map(offer)}</>}<ReviewLink act={act} label={t("home.link")} /></>}>
+          {requested.map(offer)}
         </Column>
         <Column title={t("home.running")} name="running" total={running.length} empty={t("home.runningEmpty")}>{running.map((r) => <Card key={r.id} run={r} now={now} />)}</Column>
         <Column title={t("home.waiting")} name="waiting" total={waiting.length} empty={t("home.waitingEmpty")}>{waiting.map((r) => <Card key={r.id} run={r} now={now} />)}</Column>

@@ -54,7 +54,8 @@
     "failed_other": "{{steps}} failed",
     "following": "Waiting for the author",
     "followingEmpty": "No published review has open findings.",
-    "link": "Or review any pull request by its link:"
+    "link": "Or review any pull request by its link:",
+    "own": "Opened by you"
   },
   "guide": {
     "setup": "Before the first review",
@@ -72,7 +73,9 @@
     "none": "No pull request waits for your review",
     "noneAbout": "When someone asks for one, Torii starts by itself. To see how it works now, review any pull request, even your own.",
     "link": "Link of the pull request",
-    "other": "Or review another one by its link:"
+    "other": "Or review another one by its link:",
+    "own": "Opened by you",
+    "noneOwn": "Yours can be reviewed too, before anyone else reads them. When someone asks for your review, Torii starts by itself."
   },
   "run": {
     "cancel": "Cancel review",

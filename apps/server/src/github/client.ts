@@ -37,8 +37,11 @@ export class GitHub {
   /** Who the token belongs to. */
   async me(): Promise<{ id: number; login: string }> { const { id, login } = await this.#request("/user"); return { id, login }; }
   /** Open PRs waiting for the user's review. `complete` is false when GitHub gave up early. */
-  async reviewRequests(includeTeams: boolean): Promise<{ pulls: InboxPull[]; complete: boolean }> {
-    const q = `is:open is:pr archived:false ${includeTeams ? "review-requested" : "user-review-requested"}:@me`;
+  reviewRequests(includeTeams: boolean) { return this.#open(`${includeTeams ? "review-requested" : "user-review-requested"}:@me`); }
+  /** Open PRs of the user. */
+  async own(): Promise<InboxPull[]> { return (await this.#open("author:@me")).pulls; }
+  async #open(which: string): Promise<{ pulls: InboxPull[]; complete: boolean }> {
+    const q = `is:open is:pr archived:false ${which}`;
     const pulls: InboxPull[] = [];
     for (let page = 1; page <= 10; page++) {
       const found = await this.#request(`/search/issues?${new URLSearchParams({ q, per_page: "100", page: String(page) })}`);

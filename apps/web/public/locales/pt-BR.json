@@ -54,7 +54,8 @@
     "failed_other": "{{steps}} falharam",
     "following": "Esperando o autor",
     "followingEmpty": "Nenhuma review publicada tem pontos em aberto.",
-    "link": "Ou revise qualquer pull request pelo link:"
+    "link": "Ou revise qualquer pull request pelo link:",
+    "own": "Abertas por você"
   },
   "guide": {
     "setup": "Antes da primeira review",
@@ -72,7 +73,9 @@
     "none": "Nenhum pull request espera a sua review",
     "noneAbout": "Quando alguém pedir uma, o Torii começa sozinho. Para ver como funciona agora, revise qualquer pull request, até um seu.",
     "link": "Link do pull request",
-    "other": "Ou revise outro pelo link:"
+    "other": "Ou revise outro pelo link:",
+    "own": "Abertos por você",
+    "noneOwn": "Os seus também podem passar por uma review, antes de alguém ler. Quando pedirem a sua, o Torii começa sozinho."
   },
   "run": {
     "cancel": "Cancelar review",
