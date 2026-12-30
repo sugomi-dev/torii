@@ -1,0 +1,1 @@
+ALTER TABLE `pulls` ADD `updated_at` integer DEFAULT 0 NOT NULL;

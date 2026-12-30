@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { InboxPull } from "../github/types.ts";
 import type { Db } from "../platform/database.ts";
 import type { PullRepository } from "./repository.ts";
@@ -9,12 +9,12 @@ export class DrizzlePullRepository implements PullRepository {
   constructor(db: Db) { this.#db = db; }
 
   all() {
-    const { repo, number, title, author, url } = pulls;
-    return this.#db.select({ repo, number, title, author, url }).from(pulls).orderBy(asc(repo), asc(number));
+    const { repo, number, title, author, url, updatedAt } = pulls;
+    return this.#db.select({ repo, number, title, author, url, updatedAt }).from(pulls).orderBy(desc(updatedAt), asc(repo), asc(number));
   }
-  async save({ repo, number, title, author, url }: InboxPull) {
-    await this.#db.insert(pulls).values({ repo, number, title, author, url })
-      .onConflictDoUpdate({ target: [pulls.repo, pulls.number], set: { title } });
+  async save({ repo, number, title, author, url, updatedAt }: InboxPull) {
+    await this.#db.insert(pulls).values({ repo, number, title, author, url, updatedAt })
+      .onConflictDoUpdate({ target: [pulls.repo, pulls.number], set: { title, updatedAt } });
   }
   async remove(repo: string, number: number) {
     await this.#db.delete(pulls).where(and(eq(pulls.repo, repo), eq(pulls.number, number)));

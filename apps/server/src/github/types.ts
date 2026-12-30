@@ -1,7 +1,7 @@
 import type { Pull, ReviewEvent } from "@torii/shared";
 
 /** A pull request in the list of those that wait for the user. */
-export type InboxPull = Pick<Pull, "repo" | "number" | "title" | "author" | "url">;
+export type InboxPull = Pick<Pull, "repo" | "number" | "title" | "author" | "url"> & { updatedAt: number };
 
 export interface Comment { author: string; text: string; at: number }
 /** What people said on a pull request, as GitHub has it now. */

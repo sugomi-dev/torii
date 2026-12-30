@@ -6,7 +6,7 @@ A review that finished reading waits for you. In a first review, nothing goes to
 
 | | |
 |---|---|
-| **Requested** | Waiting for your review on GitHub, and not started here. **Review** starts one. |
+| **Requested** | Waiting for your review on GitHub, and not started here. **Start review** starts one. |
 | **Reviewing** | The AIs are reading. |
 | **Waiting for you** | Ready for your decision. |
 | **Waiting for the author** | Published, with findings still open. See [the next rounds](./follow-up). |

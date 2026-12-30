@@ -6,7 +6,7 @@ Uma review que terminou de ser lida espera por você. Na primeira review de um p
 
 | | |
 |---|---|
-| **Pedidas** | Esperam a sua review no GitHub e ainda não começaram aqui. **Revisar** começa uma. |
+| **Pedidas** | Esperam a sua review no GitHub e ainda não começaram aqui. **Iniciar review** começa uma. |
 | **Revisando** | As IAs estão lendo. |
 | **Esperando você** | Prontas para a sua decisão. |
 | **Esperando o autor** | Publicadas, com pontos ainda em aberto. Veja [as rodadas seguintes](./follow-up). |
