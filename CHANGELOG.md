@@ -3,6 +3,22 @@
 What changes for whoever uses Torii. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
 minor version can ask something of you when you update, and this page says what.
 
+## [0.2.0](https://github.com/sugomi-dev/torii/compare/v0.1.0...v0.2.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* the hosted version is gone, with its Docker images, invitations, API keys and Gemini. Nothing is moved from a 0.1 installation; what it published is on GitHub
+* run on your computer, with the gh, claude and codex you already use ([#3](https://github.com/sugomi-dev/torii/issues/3))
+
+### Features
+
+* notices come from the browser, instead of by email ([b4274cc](https://github.com/sugomi-dev/torii/commit/b4274ccad8955f4714de514c763c52a0840c3551))
+* review what is asked from your teams too, if you want ([b4274cc](https://github.com/sugomi-dev/torii/commit/b4274ccad8955f4714de514c763c52a0840c3551))
+* run on your computer, with the gh, claude and codex you already use ([#3](https://github.com/sugomi-dev/torii/issues/3)) ([b4274cc](https://github.com/sugomi-dev/torii/commit/b4274ccad8955f4714de514c763c52a0840c3551))
+* Settings shows which programs were found, tests them, and lets you choose the account, the model and where they are ([b4274cc](https://github.com/sugomi-dev/torii/commit/b4274ccad8955f4714de514c763c52a0840c3551))
+* the hosted version is gone, with its Docker images, invitations, API keys and Gemini. Nothing is moved from a 0.1 installation; what it published is on GitHub ([b4274cc](https://github.com/sugomi-dev/torii/commit/b4274ccad8955f4714de514c763c52a0840c3551))
+
 ## 0.1.0 (2026-12-29)
 
 The first version.

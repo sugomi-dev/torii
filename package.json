@@ -1,6 +1,6 @@
 {
   "name": "torii",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Your pull requests, read by Claude Code and Codex before you open them. Runs on your computer, with the accounts you already have.",
   "license": "MIT",
