@@ -1,0 +1,10 @@
+# Only what the site is made of.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps/site
+apps/site/node_modules
+apps/site/docs/.vitepress/dist
+apps/site/docs/.vitepress/cache

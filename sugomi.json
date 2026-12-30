@@ -8,9 +8,9 @@
         "apps/web/src/main.tsx",
         "apps/server/drizzle.config.ts",
         "scripts/pack.ts",
-        "site/public/copy.js",
-        "site/docs/.vitepress/config.ts",
-        "site/docs/.vitepress/theme/index.ts"
+        "apps/site/public/copy.js",
+        "apps/site/docs/.vitepress/config.ts",
+        "apps/site/docs/.vitepress/theme/index.ts"
       ]
     }
   },
@@ -417,7 +417,8 @@
           "src",
           "test",
           "public",
-          "migrations"
+          "migrations",
+          "docs"
         ],
         "why": "tests are only found in test/"
       },
@@ -484,7 +485,7 @@
       {
         "type": "structure",
         "id": "site-names",
-        "roots": "site/public",
+        "roots": "apps/site/public",
         "allowedSubfolders": [
           "fonts",
           "video",
@@ -493,7 +494,7 @@
         "filenamePatterns": [
           "^[a-z][a-z0-9-]*\\.(js|css|html|png)$"
         ],
-        "why": "the site has no build: each file is served under its own name"
+        "why": "the product page has no build: each file is served under its own name"
       },
       {
         "type": "structure",

@@ -10,20 +10,18 @@ An arrow means "imports", and a dotted one, only types.
 <!-- sugomi:map:start .. --depth 2 --exclude vitest.config.ts -->
 ```mermaid
 flowchart LR
-  n3["scripts/"]
+  n4["scripts/"]
   subgraph s0["apps"]
     n0["server/"]
-    n1["web/"]
+    n1["site/"]
+    n2["web/"]
   end
   subgraph s1["packages"]
-    n2["shared/"]
+    n3["shared/"]
   end
-  subgraph s2["site"]
-    n4["public/"]
-  end
-  n0 --> n2
-  n1 -.-> n0
-  n1 --> n2
+  n0 --> n3
+  n2 -.-> n0
+  n2 --> n3
 ```
 <!-- sugomi:map:end -->
 

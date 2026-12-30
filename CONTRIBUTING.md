@@ -33,11 +33,11 @@ In Claude Code, the same rules refuse a write that breaks them.
 **Releasing.** [release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog. Merging it tags
 the version and publishes `@sugomi-js/torii` on npm.
 
-**The site.** `site/` is [torii.sugomi.dev](https://torii.sugomi.dev): plain HTML, one page for each language, served by Caddy. A push to `main` that changes it deploys it.
-To see it as it is served, `docker build -t torii-site site && docker run --rm -p 4173:80 torii-site`.
+**The site.** `apps/site` is [torii.sugomi.dev](https://torii.sugomi.dev): plain HTML, one page for each language, served by Caddy. A push to `main` that changes it deploys it.
+To see it as it is served, `docker build -t torii-site -f apps/site/Dockerfile . && docker run --rm -p 4173:80 torii-site`.
 
-**The docs.** `site/docs` is [torii.sugomi.dev/docs](https://torii.sugomi.dev/docs/), made with [VitePress](https://vitepress.dev). Every page exists in English and, with the same
-name, in `pt-br`. To write them, `cd site && npm ci && npm run dev`. What a user sees changed? Change the page in the same pull request.
+**The docs.** `apps/site/docs` is [torii.sugomi.dev/docs](https://torii.sugomi.dev/docs/), made with [VitePress](https://vitepress.dev). Every page exists in English and, with the same
+name, in `pt-br`. To write them, `pnpm --filter @torii/site dev`. What a user sees changed? Change the page in the same pull request.
 
 **Translating the panel.** The texts are in `apps/web/public/locales`, served as static files: one file for the panel, and one for what
 the server says. Copy the ones of an existing language, translate, and list them in `apps/web/src/i18n.ts`.
@@ -49,4 +49,4 @@ The tests tell you if a text is missing.
 | `apps/server` | The `torii` command: the API of the panel, GitHub, the programs it starts, and the executor that walks the graph. Node, Hono, tRPC, SQLite |
 | `packages/shared` | Types used by both |
 | `scripts` | What builds the npm package |
-| `site` | The page of the product and the docs, apart from the rest |
+| `apps/site` | [torii.sugomi.dev](https://torii.sugomi.dev): the page of the product and the docs |
