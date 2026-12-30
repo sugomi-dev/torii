@@ -1,87 +1,67 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { type Context, Hono } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { secureHeaders } from "hono/secure-headers";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { createRouter } from "./router.ts";
-import { Slots } from "./engines/slots.ts";
-import { SignIn } from "./github/sign-in.ts";
+import { type Context, Hono } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
+import { secureHeaders } from "hono/secure-headers";
 import type { Config } from "./platform/config.ts";
-import { connect, migrate } from "./platform/database.ts";
-import { mailer } from "./platform/mail.ts";
-import { randomToken, sha256 } from "./platform/secrets.ts";
+import { openDatabase } from "./platform/database.ts";
 import { repositoriesOf } from "./repositories.ts";
-import { Workspaces } from "./reviews/workspaces.ts";
-import { DrizzleSessionRepository, DrizzleUserRepository } from "./users/drizzle-repository.ts";
-import { People } from "./users/people.ts";
-import type { Person } from "./users/person.ts";
+import { router } from "./router.ts";
+import { Torii } from "./torii.ts";
 
-const SESSION_MS = 30 * 24 * 3600_000;
+const LINK_MS = 2 * 60_000;
+/** The longest browsers accept. */
+const COOKIE_S = 400 * 24 * 3600;
+const same = (a: string, b: string) => { const [x, y] = [Buffer.from(a), Buffer.from(b)]; return x.length === y.length && timingSafeEqual(x, y); };
 
+/**
+ * The panel and its API. Other programs and other users of this computer reach the port too, and so does any page open in
+ * the browser, so it only answers who came through a link made with the key in the user's folder.
+ */
 export async function createApp(config: Config) {
-  await migrate(config.databaseUrl);
-  const { db, close } = connect(config.databaseUrl);
-  const sessions = new DrizzleSessionRepository(db);
-  const signIn = new SignIn(config);
-  const people = new People(new DrizzleUserRepository(db), sessions, (userId) => repositoriesOf(db, userId),
-    { config, signIn, slots: new Slots(config.maxReviews), workspaces: new Workspaces(config.workspacesDir), sendMail: mailer(config.mail) });
-  const router = createRouter({ config, people, sessions });
+  const { db, close } = await openDatabase(`${config.dataDir}/database`, config.migrationsDir);
+  const torii = new Torii(repositoriesOf(db), config);
+
+  const panel = new URL(config.url);
+  const hosts = new Set([panel.host, ...["torii.localhost", "localhost", "127.0.0.1"].map((name) => `${name}:${config.port}`)]);
+  const origins = new Set([...hosts].map((host) => `http://${host}`));
+  const session = createHmac("sha256", config.key).update("panel").digest("base64url");
+  const links = new Map<string, number>();
+  /** An address that opens the panel, once. */
+  const link = () => {
+    for (const [code, until] of links) if (until < Date.now()) links.delete(code);
+    const code = randomBytes(24).toString("base64url");
+    links.set(code, Date.now() + LINK_MS);
+    return `${panel.origin}/enter?code=${code}`;
+  };
 
   const app = new Hono();
-  const secure = config.publicUrl.startsWith("https:");
-  const cookie = { httpOnly: true, secure, sameSite: "Lax", path: "/" } as const;
-
+  // A page elsewhere can make its own name point here, but it can't change what the browser says it asked for.
+  app.use(async (c, next) => { if (!hosts.has(c.req.header("host") ?? "")) return c.text("Wrong address.", 403); await next(); });
   app.use(secureHeaders({
     contentSecurityPolicy: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", "data:"], frameAncestors: ["'none'"] },
-    strictTransportSecurity: secure ? "max-age=31536000" : false,
+    strictTransportSecurity: false, referrerPolicy: "no-referrer",
   }));
 
-  const session = async (c: Context) => {
-    const value = getCookie(c, "torii_session");
-    const hash = value ? sha256(value) : null;
-    const me = hash && (await people.ofSession(hash));
-    return me ? { hash, me } : null;
-  };
-
-  const enter = async (c: Context, person: Person) => {
-    const value = randomToken();
-    await sessions.add(sha256(value), person.user.id, new Date(Date.now() + SESSION_MS));
-    setCookie(c, "torii_session", value, { ...cookie, maxAge: SESSION_MS / 1000 });
-    void person.poller.poll();
-  };
-  const fromPanel = (c: Context) => c.req.header("origin") === config.publicUrl;
-
-  // The sign-in by code. The browser keeps what was started, and asks until the user is done on GitHub.
-  app.post("/auth/code", async (c) => {
-    if (!fromPanel(c)) return c.text("Wrong origin.", 403);
-    try {
-      const { pending, expiresIn, ...shown } = await signIn.start();
-      setCookie(c, "torii_code", pending, { ...cookie, maxAge: expiresIn });
-      return c.json(shown);
-    } catch (e) {
-      console.error("Could not start the sign-in:", e);
-      return c.text("GitHub did not start the sign-in.", 502);
-    }
-  });
-  app.post("/auth/code/check", async (c) => {
-    if (!fromPanel(c)) return c.text("Wrong origin.", 403);
-    const answer = await signIn.check(getCookie(c, "torii_code") ?? "");
-    if (answer.result === "pending") return c.json(answer);
-    deleteCookie(c, "torii_code", cookie);
-    if (answer.result !== "ok") return c.json(answer);
-    const person = await people.enter(answer);
-    if (person) await enter(c, person);
-    return c.json({ result: person ? "ok" : "uninvited" });
+  // For another `torii` on this computer, which opens this one instead of starting again.
+  app.post("/link", (c) => (same(c.req.header("authorization") ?? "", `Bearer ${config.key}`) ? c.json({ url: link() }) : c.text("Wrong key.", 401)));
+  app.get("/enter", (c) => {
+    const code = c.req.query("code") ?? "";
+    const until = links.get(code);
+    links.delete(code);
+    if (until && until > Date.now()) setCookie(c, "torii", session, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: COOKIE_S });
+    return c.redirect("/");
   });
 
-  app.all("/trpc/*", async (c) => {
-    if (c.req.method !== "GET" && !fromPanel(c)) return c.text("Wrong origin.", 403);
-    const context = { session: await session(c) };
+  const mayAsk = (c: Context) => same(getCookie(c, "torii") ?? "", session);
+  app.all("/trpc/*", (c) => {
+    if (c.req.method !== "GET" && !origins.has(c.req.header("origin") ?? "")) return c.text("Wrong origin.", 403);
+    const context = { me: mayAsk(c) ? torii : null };
     return fetchRequestHandler({ endpoint: "/trpc", req: c.req.raw, router, createContext: () => context });
   });
+  app.use("/*", serveStatic({ root: config.panelDir }));
 
-  app.use("/*", serveStatic({ root: config.webDir }));
-
-  await people.resume();
-  return { app, people, close };
+  await torii.executor.resume();
+  return { app, torii, link, close };
 }

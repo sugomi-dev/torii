@@ -10,20 +10,15 @@ const toRun = ({ id, pull, flow, follow, status, createdAt, finishedAt }: typeof
   ({ id, pull, flow, follow, status, createdAt: createdAt.getTime(), finishedAt: ms(finishedAt) });
 const toLog = ({ at, ...line }: typeof logs.$inferSelect): LogLine => ({ ...line, at: at.getTime() });
 
-/** The run, only if it is this user's. What hangs from a run is always reached through this. */
-const ownRun = (db: Db, userId: number, id: string) => db.select({ id: runs.id }).from(runs).where(and(eq(runs.id, id), eq(runs.userId, userId)));
-
 export class DrizzleRunRepository implements RunRepository {
   #db: Db;
-  #userId: number;
-  constructor(db: Db, userId: number) { this.#db = db; this.#userId = userId; }
-  #at(id: string) { return and(eq(runs.id, id), eq(runs.userId, this.#userId)); }
-  #ofPull(repo: string, number: number) { return and(eq(runs.userId, this.#userId), eq(runs.repo, repo), eq(runs.number, number)); }
-  #nodesOf(id: string) { return inArray(nodeStates.runId, ownRun(this.#db, this.#userId, id)); }
+  constructor(db: Db) { this.#db = db; }
+  #at(id: string) { return eq(runs.id, id); }
+  #ofPull(repo: string, number: number) { return and(eq(runs.repo, repo), eq(runs.number, number)); }
 
   create(id: string, pull: Pull, flow: Flow, follow: FollowUp | null = null) {
     return this.#db.transaction(async (tx) => {
-      const made = await tx.insert(runs).values({ id, userId: this.#userId, repo: pull.repo, number: pull.number, pull, flow, follow, status: "running" })
+      const made = await tx.insert(runs).values({ id, repo: pull.repo, number: pull.number, pull, flow, follow, status: "running" })
         .onConflictDoNothing().returning({ id: runs.id });
       if (!made.length) return false;
       await tx.insert(nodeStates).values(flow.nodes.map((n) => ({ runId: id, nodeId: n.id, status: "pending" as const })));
@@ -34,8 +29,8 @@ export class DrizzleRunRepository implements RunRepository {
     const [run] = await this.#db.select().from(runs).where(this.#at(id));
     return run ? toRun(run) : null;
   }
-  async list() { return (await this.#db.select().from(runs).where(eq(runs.userId, this.#userId)).orderBy(desc(runs.createdAt)).limit(100)).map(toRun); }
-  async open() { return (await this.#db.select().from(runs).where(and(eq(runs.userId, this.#userId), inArray(runs.status, OPEN)))).map(toRun); }
+  async list() { return (await this.#db.select().from(runs).orderBy(desc(runs.createdAt)).limit(100)).map(toRun); }
+  async open() { return (await this.#db.select().from(runs).where(inArray(runs.status, OPEN))).map(toRun); }
   async setStatus(id: string, status: RunStatus) {
     await this.#db.update(runs).set({ status, finishedAt: OPEN.includes(status) ? null : new Date() }).where(this.#at(id));
   }
@@ -53,19 +48,18 @@ export class DrizzleRunRepository implements RunRepository {
     }).from(found).limit(200);
   }
   async overview(ids: string[]) {
-    const mine = this.#db.select({ id: runs.id }).from(runs).where(and(inArray(runs.id, ids), eq(runs.userId, this.#userId)));
     const decision = sql`FILTER (WHERE ${nodeStates.nodeId} = 'approval')`;
     const rows = await this.#db.select({
       id: nodeStates.runId,
       statuses: sql<Record<string, NodeStatus>>`jsonb_object_agg(${nodeStates.nodeId}, ${nodeStates.status})`,
       severities: sql<string | null>`max(jsonb_path_query_array(${nodeStates.output}, '$.findings[*].severity')::text) ${decision}`,
       threads: sql<number | null>`max(jsonb_array_length(${nodeStates.output}->'threads')) ${decision}`,
-    }).from(nodeStates).where(inArray(nodeStates.runId, mine)).groupBy(nodeStates.runId);
+    }).from(nodeStates).where(inArray(nodeStates.runId, ids)).groupBy(nodeStates.runId);
     return new Map(rows.map((r): [string, Overview] => [r.id, { statuses: r.statuses, severities: JSON.parse(r.severities ?? "[]") as Severity[], threads: r.threads ?? 0 }]));
   }
 
   async nodes(id: string) {
-    const rows = await this.#db.select().from(nodeStates).where(this.#nodesOf(id));
+    const rows = await this.#db.select().from(nodeStates).where(eq(nodeStates.runId, id));
     return rows.map(({ runId: _, startedAt, finishedAt, ...node }) => ({ ...node, startedAt: ms(startedAt), finishedAt: ms(finishedAt) }));
   }
   async setNode(id: string, nodeId: string, status: NodeStatus, { output, error }: { output?: unknown; error?: string } = {}) {
@@ -75,44 +69,41 @@ export class DrizzleRunRepository implements RunRepository {
       // Drizzle leaves out what is undefined.
       status, error: error ?? null, output, finishedAt: settled ? now : null,
       startedAt: status === "running" ? now : status === "pending" ? null : undefined,
-    }).where(and(this.#nodesOf(id), eq(nodeStates.nodeId, nodeId)));
+    }).where(and(eq(nodeStates.runId, id), eq(nodeStates.nodeId, nodeId)));
   }
   async skipRest(id: string) {
     await this.#db.update(nodeStates).set({ status: "skipped", finishedAt: new Date() })
-      .where(and(this.#nodesOf(id), inArray(nodeStates.status, ["pending", "running", "waiting"])));
+      .where(and(eq(nodeStates.runId, id), inArray(nodeStates.status, ["pending", "running", "waiting"])));
   }
 }
 
 export class DrizzleLogRepository implements LogRepository {
   #db: Db;
-  #userId: number;
-  constructor(db: Db, userId: number) { this.#db = db; this.#userId = userId; }
+  constructor(db: Db) { this.#db = db; }
 
   async add(runId: string, nodeId: string, kind: LogLine["kind"], text: string) {
-    const [line] = await this.#db.insert(logs).values({ runId: sql`(${ownRun(this.#db, this.#userId, runId)})`, nodeId, kind, text }).returning();
+    const [line] = await this.#db.insert(logs).values({ runId, nodeId, kind, text }).returning();
     return toLog(line!);
   }
   async of(runId: string, nodeId: string) {
-    const last = await this.#db.select().from(logs).where(and(inArray(logs.runId, ownRun(this.#db, this.#userId, runId)), eq(logs.nodeId, nodeId))).orderBy(desc(logs.id)).limit(1000);
+    const last = await this.#db.select().from(logs).where(and(eq(logs.runId, runId), eq(logs.nodeId, nodeId))).orderBy(desc(logs.id)).limit(1000);
     return last.reverse().map(toLog);
   }
 }
 
 export class DrizzleMessageRepository implements MessageRepository {
   #db: Db;
-  #userId: number;
-  constructor(db: Db, userId: number) { this.#db = db; this.#userId = userId; }
+  constructor(db: Db) { this.#db = db; }
 
   async add(runId: string, { role, engine, text, status }: Pick<ChatMessage, "role" | "engine" | "text" | "status">) {
-    const [made] = await this.#db.insert(messages).values({ runId: sql`(${ownRun(this.#db, this.#userId, runId)})`, role, engine, text, status }).returning({ id: messages.id });
+    const [made] = await this.#db.insert(messages).values({ runId, role, engine, text, status }).returning({ id: messages.id });
     return made!.id;
   }
   async of(runId: string) {
-    const rows = await this.#db.select().from(messages).where(inArray(messages.runId, ownRun(this.#db, this.#userId, runId))).orderBy(asc(messages.id));
+    const rows = await this.#db.select().from(messages).where(eq(messages.runId, runId)).orderBy(asc(messages.id));
     return rows.map(({ runId: _, createdAt, ...m }) => ({ ...m, createdAt: createdAt.getTime() }));
   }
   async save({ id, text, status, changes }: Pick<ChatMessage, "id" | "text" | "status" | "changes">) {
-    const mine = this.#db.select({ id: runs.id }).from(runs).where(eq(runs.userId, this.#userId));
-    await this.#db.update(messages).set({ text, status, changes }).where(and(eq(messages.id, id), inArray(messages.runId, mine)));
+    await this.#db.update(messages).set({ text, status, changes }).where(eq(messages.id, id));
   }
 }

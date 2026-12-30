@@ -2,20 +2,73 @@
   "$schema": "./node_modules/sugomi/schema.json",
   "governance": "closed",
   "dead": {
-    "entries": { "production": ["apps/server/src/main.ts", "apps/runner/src/main.ts", "apps/web/src/main.tsx", "apps/server/drizzle.config.ts"] }
+    "entries": {
+      "production": [
+        "apps/server/src/main.ts",
+        "apps/web/src/main.tsx",
+        "apps/server/drizzle.config.ts",
+        "scripts/pack.ts"
+      ]
+    }
   },
   "decisions": [
     {
-      "id": "runner-isolated",
-      "title": "The runner knows nothing but how to run an AI",
-      "why": "It reads untrusted code with an AI that can be talked into things, so it must have no way to GitHub or to the database.",
-      "alternatives": [{ "option": "Run the CLIs inside the server", "whyNot": "a prompt injection would sit next to the GitHub token and the database", "refusedBy": "runner-alone" }]
+      "id": "local-app",
+      "title": "Torii runs on the user's computer",
+      "why": "Everybody already has gh, Claude Code and Codex signed in there. Nobody has to install an app in an organization, copy a key or trust a server with their code.",
+      "alternatives": [
+        {
+          "option": "A server for many people, which was version 0.1",
+          "whyNot": "an owner of each organization had to install the GitHub App, and plans of Claude and ChatGPT can't be used on somebody else's machine"
+        },
+        {
+          "option": "A desktop app with Electron",
+          "whyNot": "much heavier to install; it can be added around the same server later"
+        }
+      ],
+      "enforcement": "none",
+      "whyNotEnforceable": "It is about where it runs, not about imports."
+    },
+    {
+      "id": "own-sign-ins",
+      "title": "Torii uses the sign-ins of the programs, and never handles them",
+      "why": "It asks gh for a token, keeps it in memory, and lets each AI use its own account. It doesn't read or change the files of any of them.",
+      "alternatives": [
+        {
+          "option": "Ask for keys and keep them",
+          "whyNot": "one more place that can leak them, and people already pay for a plan"
+        }
+      ],
+      "enforcement": "none",
+      "whyNotEnforceable": "It is about what the programs are asked for, not about imports."
+    },
+    {
+      "id": "ai-confined",
+      "title": "An AI only reads the folder of its review",
+      "why": "It reads code from strangers and can be talked into things, on a computer with everything of the user. Each CLI gets only read tools, its own sandbox, and an environment without the secrets of the terminal. The test in Settings checks that the sandbox holds.",
+      "alternatives": [
+        {
+          "option": "A container for each AI",
+          "whyNot": "the CLIs and sign-ins of the computer don't work inside one"
+        },
+        {
+          "option": "Programs started from anywhere in the code",
+          "whyNot": "each place would have to remember to clean the environment",
+          "refusedBy": "programs-start-in-one-place"
+        }
+      ]
     },
     {
       "id": "api-boundary",
       "title": "The panel talks to the server only through the API",
       "why": "Importing server code would put it, and what it depends on, in the browser. Types are fine: they are what tRPC needs.",
-      "alternatives": [{ "option": "Share functions between the panel and the server", "whyNot": "what both need goes in packages/shared", "refusedBy": "web-types-only" }]
+      "alternatives": [
+        {
+          "option": "Share functions between the panel and the server",
+          "whyNot": "what both need goes in packages/shared",
+          "refusedBy": "web-types-only"
+        }
+      ]
     },
     {
       "id": "rules-without-io",
@@ -25,142 +78,405 @@
     {
       "id": "untrusted-code",
       "title": "Nothing from a pull request is executed",
-      "why": "Anyone can open one. The server only downloads it with git, and the reviewers only read it.",
-      "alternatives": [{ "option": "Run the tests of the pull request", "whyNot": "it needs a sandbox of its own first" }]
-    },
-    {
-      "id": "least-permission",
-      "title": "The GitHub App asks for the least that works",
-      "why": "It writes reviews and reads code. It must never be able to change code.",
+      "why": "Anyone can open one. Torii only downloads it with git, and the reviewers only read it.",
       "alternatives": [
-        { "option": "An OAuth app", "whyNot": "its `repo` scope is full control of every repository" },
-        { "option": "Write access to contents, to resolve threads", "whyNot": "too much for that: Torii answers the thread and links to it" }
+        {
+          "option": "Run the tests of the pull request",
+          "whyNot": "it needs a sandbox of its own first"
+        }
       ],
       "enforcement": "none",
-      "whyNotEnforceable": "The permissions are in the settings of the app on GitHub, not in the code."
-    },
-    {
-      "id": "shared-app",
-      "title": "One GitHub App for everyone, without its secret",
-      "why": "Nobody has to create an app to try Torii. The code of a public project can't hold a secret, so the sign-in is the one by code, which needs none.",
-      "alternatives": [
-        { "option": "Every installation creates its own app", "whyNot": "one more step before anything works; who doesn't want to depend on the shared one can still set theirs" },
-        { "option": "A server of the project that keeps the secret", "whyNot": "every self-hosted Torii would depend on it, and it would see their tokens" }
-      ],
-      "enforcement": "none",
-      "whyNotEnforceable": "It is about what is sent to GitHub, not about imports."
-    },
-    {
-      "id": "claude-sign-in",
-      "title": "Torii never handles the credentials of a Claude subscription",
-      "why": "Anthropic asks products built on Claude to use API keys. Whoever wants a subscription signs in to the official CLI, in its container.",
-      "enforcement": "none",
-      "whyNotEnforceable": "It is about what the panel asks for, not about imports."
-    },
-    {
-      "id": "chatgpt-app",
-      "title": "A ChatGPT plan is used by Torii as an app of its own",
-      "why": "OpenAI offers that sign-in to open-source apps, and the user sees Torii in ChatGPT and chooses how much of the plan it may use. The server keeps the sign-in encrypted, and the runner gets a token that lasts an hour.",
-      "alternatives": [
-        { "option": "The sign-in of Codex itself", "whyNot": "it spends the limits of Codex, with no way to give Torii a part" },
-        { "option": "Offer it to everyone who is invited", "whyNot": "for an app hosted by somebody else, OpenAI asks for an approval first" }
-      ],
-      "enforcement": "none",
-      "whyNotEnforceable": "It is about an agreement with OpenAI. That only the owner can do it is tested."
-    },
-    {
-      "id": "one-runner-many-accounts",
-      "title": "One runner for everybody, with a Linux user for each person",
-      "why": "Each person has their own folder, that only their Linux user can open, so an AI talked into something by a pull request reaches only what is of who asked.",
-      "alternatives": [
-        { "option": "A container for each person", "whyNot": "too much memory for something that is idle most of the time, and the server would need to control Docker" },
-        { "option": "Only a folder for each person", "whyNot": "every AI would run as the same user, and could read the keys of the others" },
-        { "option": "Everyone brings their plan of Claude or ChatGPT", "whyNot": "the terms of both don't allow it on a server that somebody else controls, without their approval: only the owner can, others use API keys" }
-      ],
-      "enforcement": "none",
-      "whyNotEnforceable": "It is about how the processes run. The runner refuses what it can't tell whose it is, and that is tested."
+      "whyNotEnforceable": "It is about the arguments git and the AIs get, not about imports. The end-to-end tests check it."
     },
     {
       "id": "domains",
       "title": "The code is split by domain, not by kind of file",
       "why": "Everything about a subject is together: its tables, repository, rules and routes. A change to one touches one folder.",
-      "alternatives": [{ "option": "Folders for routes, services and models", "whyNot": "every change goes through all of them", "refusedBy": "domains" }]
+      "alternatives": [
+        {
+          "option": "Folders for routes, services and models",
+          "whyNot": "every change goes through all of them",
+          "refusedBy": "domains"
+        }
+      ]
     },
     {
       "id": "repositories",
       "title": "The domains don't know the database",
-      "why": "They ask an interface, that says what is kept and not how. The one in Drizzle only sees the data of one user, so no other code can forget to check whose it is.",
-      "alternatives": [{ "option": "Queries where they are needed", "whyNot": "each one would have to remember to filter by user", "refusedBy": "sql-in-repositories" }]
+      "why": "They ask an interface, that says what is kept and not how.",
+      "alternatives": [
+        {
+          "option": "Queries where they are needed",
+          "whyNot": "every domain would depend on the tables of the others",
+          "refusedBy": "sql-in-repositories"
+        }
+      ]
     }
   ],
   "layers": {
     "order": [
-      ["apps/web/src/main.tsx", "apps/runner/src/main.ts", "apps/server/src/main.ts"],
-      ["apps/web/src/App.tsx", "apps/server/src/app.ts"],
+      [
+        "apps/web/src/main.tsx",
+        "apps/server/src/main.ts"
+      ],
+      [
+        "apps/web/src/App.tsx",
+        "apps/server/src/app.ts"
+      ],
       "apps/web/src",
       "apps/web/src/common",
       "apps/server/src/router.ts",
       "apps/server/src/*/router.ts",
       "apps/server/src/api/trpc.ts",
-      "apps/server/src/users",
+      "apps/server/src/torii.ts",
       "apps/server/src/repositories.ts",
       "apps/server/src/inbox",
       "apps/server/src/reviews",
-      ["apps/server/src/follows", "apps/server/src/follows/schema.ts"],
-      ["apps/server/src/flows", "apps/server/src/engines", "apps/server/src/github"],
+      [
+        "apps/server/src/follows",
+        "apps/server/src/follows/schema.ts"
+      ],
+      [
+        "apps/server/src/flows",
+        "apps/server/src/engines",
+        "apps/server/src/github"
+      ],
+      "apps/server/src/tools",
       "apps/server/src/settings",
       "apps/server/src/*/schema.ts",
-      ["apps/server/src/platform", "apps/runner/src"],
+      "apps/server/src/platform",
       "packages/shared"
     ],
     "allow": [
-      { "id": "runner-alone", "from": "apps/runner/src", "only": ["packages/shared"], "packages": ["node:*"], "decision": "runner-isolated", "why": "the runner uses only the shared types and Node itself" },
-      { "id": "shared-alone", "from": "packages/shared", "only": [], "packages": ["node:crypto"], "why": "every part uses it, so it depends on none" },
+      {
+        "id": "shared-alone",
+        "from": "packages/shared",
+        "only": [],
+        "packages": [
+          "node:crypto"
+        ],
+        "why": "every part uses it, so it depends on none"
+      },
       {
         "id": "pure-rules",
-        "from": ["apps/server/src/reviews/findings.ts", "apps/server/src/reviews/prompts.ts", "apps/server/src/reviews/diff.ts", "apps/server/src/follows/rules.ts", "apps/server/src/flows/steps.ts"],
-        "only": ["apps/server/src/platform/refused.ts", "packages/shared"], "packages": ["node:crypto"], "includeTypeOnly": false,
-        "decision": "rules-without-io", "why": "they take data and return data; the executor does the rest"
+        "from": [
+          "apps/server/src/reviews/findings.ts",
+          "apps/server/src/reviews/prompts.ts",
+          "apps/server/src/reviews/diff.ts",
+          "apps/server/src/follows/rules.ts",
+          "apps/server/src/flows/steps.ts"
+        ],
+        "only": [
+          "apps/server/src/platform/refused.ts",
+          "packages/shared"
+        ],
+        "packages": [
+          "node:crypto"
+        ],
+        "includeTypeOnly": false,
+        "decision": "rules-without-io",
+        "why": "they take data and return data; the executor does the rest"
       },
-      { "id": "web-common", "from": "apps/web/src/common", "only": ["packages/shared", "apps/web/public", "apps/server/src/router.ts"], "decision": "domains", "why": "what every part of the panel uses knows none of them" }
+      {
+        "id": "web-common",
+        "from": "apps/web/src/common",
+        "only": [
+          "packages/shared",
+          "apps/web/public",
+          "apps/server/src/router.ts"
+        ],
+        "decision": "domains",
+        "why": "what every part of the panel uses knows none of them"
+      }
     ],
     "forbid": [
-      { "id": "web-types-only", "from": "apps/web", "to": ["apps/server", "apps/runner"], "includeTypeOnly": false, "decision": "api-boundary", "why": "only `import type` from the server" },
-      { "id": "one-api-client", "from": "apps/web/src", "exceptFrom": ["apps/web/src/common/api.ts"], "packages": ["@trpc/*"], "decision": "api-boundary", "why": "the connection, its errors and its live events are set up in api.ts" },
-      { "id": "web-flow", "from": "apps/web/src/flow", "to": ["apps/web/src/inbox", "apps/web/src/reviews", "apps/web/src/settings", "apps/web/src/sign-in"], "decision": "domains", "why": "a part of the panel uses common/, not another part" },
-      { "id": "web-inbox", "from": "apps/web/src/inbox", "to": ["apps/web/src/flow", "apps/web/src/reviews", "apps/web/src/settings", "apps/web/src/sign-in"], "decision": "domains", "why": "a part of the panel uses common/, not another part" },
-      { "id": "web-reviews", "from": "apps/web/src/reviews", "to": ["apps/web/src/flow", "apps/web/src/inbox", "apps/web/src/settings", "apps/web/src/sign-in"], "decision": "domains", "why": "a part of the panel uses common/, not another part" },
-      { "id": "web-settings", "from": "apps/web/src/settings", "to": ["apps/web/src/flow", "apps/web/src/inbox", "apps/web/src/reviews", "apps/web/src/sign-in"], "decision": "domains", "why": "a part of the panel uses common/, not another part" },
-      { "id": "web-sign-in", "from": "apps/web/src/sign-in", "to": ["apps/web/src/flow", "apps/web/src/inbox", "apps/web/src/reviews", "apps/web/src/settings"], "decision": "domains", "why": "a part of the panel uses common/, not another part" },
-      { "id": "server-alone", "from": "apps/server/src", "to": ["apps/web", "apps/runner"], "why": "it reaches the runner over HTTP and serves the panel as files" },
-      { "id": "sql-in-repositories", "from": "apps/server/src", "exceptFrom": ["apps/server/src/platform/database.ts", "apps/server/src/platform/columns.ts", "apps/server/src/*/schema.ts", "apps/server/src/*/drizzle-repository.ts"], "packages": ["postgres", "drizzle-orm"], "decision": "repositories", "why": "only a repository knows there is a database behind it" },
-      { "id": "repositories-by-interface", "from": "apps/server/src", "exceptFrom": ["apps/server/src/repositories.ts", "apps/server/src/app.ts"], "to": ["apps/server/src/*/drizzle-repository.ts"], "decision": "repositories", "why": "ask for the interface in repository.ts; what is behind it is chosen in one place" },
-      { "id": "own-tables", "from": "apps/server/src", "exceptFrom": ["apps/server/src/*/schema.ts", "apps/server/src/*/drizzle-repository.ts"], "to": ["apps/server/src/*/schema.ts"], "decision": "repositories", "why": "the tables of a domain are only for its repository" },
-      { "id": "http-at-the-edge", "from": "apps/server/src", "exceptFrom": ["apps/server/src/main.ts", "apps/server/src/app.ts"], "packages": ["hono", "@hono/*"], "why": "the rest of the server doesn't know it is behind HTTP" },
-      { "id": "only-git-runs", "from": "apps/server/src", "exceptFrom": ["apps/server/src/reviews/workspaces.ts"], "packages": ["child_process", "node:child_process"], "decision": "untrusted-code", "why": "git, to download the pull request, is the only program the server starts" }
+      {
+        "id": "web-types-only",
+        "from": "apps/web",
+        "to": [
+          "apps/server"
+        ],
+        "includeTypeOnly": false,
+        "decision": "api-boundary",
+        "why": "only `import type` from the server"
+      },
+      {
+        "id": "one-api-client",
+        "from": "apps/web/src",
+        "exceptFrom": [
+          "apps/web/src/common/api.ts"
+        ],
+        "packages": [
+          "@trpc/*"
+        ],
+        "decision": "api-boundary",
+        "why": "the connection, its errors and its live events are set up in api.ts"
+      },
+      {
+        "id": "web-flow",
+        "from": "apps/web/src/flow",
+        "to": [
+          "apps/web/src/inbox",
+          "apps/web/src/reviews",
+          "apps/web/src/settings"
+        ],
+        "decision": "domains",
+        "why": "a part of the panel uses common/, not another part"
+      },
+      {
+        "id": "web-inbox",
+        "from": "apps/web/src/inbox",
+        "to": [
+          "apps/web/src/flow",
+          "apps/web/src/reviews",
+          "apps/web/src/settings"
+        ],
+        "decision": "domains",
+        "why": "a part of the panel uses common/, not another part"
+      },
+      {
+        "id": "web-reviews",
+        "from": "apps/web/src/reviews",
+        "to": [
+          "apps/web/src/flow",
+          "apps/web/src/inbox",
+          "apps/web/src/settings"
+        ],
+        "decision": "domains",
+        "why": "a part of the panel uses common/, not another part"
+      },
+      {
+        "id": "web-settings",
+        "from": "apps/web/src/settings",
+        "to": [
+          "apps/web/src/flow",
+          "apps/web/src/inbox",
+          "apps/web/src/reviews"
+        ],
+        "decision": "domains",
+        "why": "a part of the panel uses common/, not another part"
+      },
+      {
+        "id": "server-alone",
+        "from": "apps/server/src",
+        "to": [
+          "apps/web"
+        ],
+        "why": "it serves the panel as files"
+      },
+      {
+        "id": "sql-in-repositories",
+        "from": "apps/server/src",
+        "exceptFrom": [
+          "apps/server/src/platform/database.ts",
+          "apps/server/src/platform/columns.ts",
+          "apps/server/src/*/schema.ts",
+          "apps/server/src/*/drizzle-repository.ts"
+        ],
+        "packages": [
+          "@electric-sql/pglite",
+          "drizzle-orm"
+        ],
+        "decision": "repositories",
+        "why": "only a repository knows there is a database behind it"
+      },
+      {
+        "id": "repositories-by-interface",
+        "from": "apps/server/src",
+        "exceptFrom": [
+          "apps/server/src/repositories.ts",
+          "apps/server/src/app.ts"
+        ],
+        "to": [
+          "apps/server/src/*/drizzle-repository.ts"
+        ],
+        "decision": "repositories",
+        "why": "ask for the interface in repository.ts; what is behind it is chosen in one place"
+      },
+      {
+        "id": "own-tables",
+        "from": "apps/server/src",
+        "exceptFrom": [
+          "apps/server/src/*/schema.ts",
+          "apps/server/src/*/drizzle-repository.ts"
+        ],
+        "to": [
+          "apps/server/src/*/schema.ts"
+        ],
+        "decision": "repositories",
+        "why": "the tables of a domain are only for its repository"
+      },
+      {
+        "id": "http-at-the-edge",
+        "from": "apps/server/src",
+        "exceptFrom": [
+          "apps/server/src/main.ts",
+          "apps/server/src/app.ts"
+        ],
+        "packages": [
+          "hono",
+          "@hono/*"
+        ],
+        "why": "the rest of the server doesn't know it is behind HTTP"
+      },
+      {
+        "id": "programs-start-in-one-place",
+        "from": "apps/server/src",
+        "exceptFrom": [
+          "apps/server/src/platform/programs.ts",
+          "apps/server/src/reviews/workspaces.ts"
+        ],
+        "packages": [
+          "child_process",
+          "node:child_process"
+        ],
+        "decision": "ai-confined",
+        "why": "programs.ts gives each program a clean environment, and workspaces.ts only runs git"
+      }
     ],
-    "cycles": [{ "id": "no-loops", "roots": ["apps", "packages"], "why": "files that need each other can't be understood, or tested, one at a time" }]
+    "cycles": [
+      {
+        "id": "no-loops",
+        "roots": [
+          "apps",
+          "packages"
+        ],
+        "why": "files that need each other can't be understood, or tested, one at a time"
+      }
+    ]
   },
   "conventions": {
-    "ignore": ["**/test/bin/**", "vitest.config.ts"],
-    "rules": [
-      { "type": "presence", "id": "package-files", "roots": ["apps/*", "packages/*"], "require": ["package.json", "tsconfig.json"], "why": "without them `pnpm check` skips the package" },
-      { "type": "structure", "id": "package-folders", "roots": ["apps/*", "packages/*"], "allowedSubfolders": ["src", "test", "public", "migrations"], "why": "tests are only found in test/, and the Docker images only copy src/" },
-      { "type": "structure", "id": "domains", "roots": "apps/server/src", "allowedSubfolders": ["api", "platform", "settings", "github", "engines", "flows", "follows", "reviews", "inbox", "users"], "decision": "domains", "why": "a folder is a domain of Torii, not a kind of file" },
-      { "type": "structure", "id": "web-domains", "roots": "apps/web/src", "allowedSubfolders": ["common", "sign-in", "inbox", "reviews", "flow", "settings", "fonts"], "decision": "domains", "why": "a folder is a part of the panel, not a kind of file" },
-      { "type": "structure", "id": "server-names", "roots": ["apps/server/src", "apps/server/src/*", "apps/runner/src", "packages/*/src"], "filenamePatterns": ["^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.ts$"], "why": "one word or a few, in kebab-case" },
-      { "type": "structure", "id": "web-names", "roots": ["apps/web/src", "apps/web/src/{common,sign-in,inbox,reviews,flow,settings}"], "filenamePatterns": ["^[A-Z][A-Za-z]+\\.tsx$", "^main\\.tsx$", "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.(ts|css)$"], "why": "components in PascalCase.tsx, the rest in kebab-case" },
-      { "type": "structure", "id": "test-names", "roots": "apps/*/test", "filenamePatterns": ["\\.test\\.ts$"], "why": "Vitest skips any other name" },
-      { "type": "no-passthrough", "id": "no-passthrough", "roots": ["apps/*/src", "packages/*/src"], "why": "import from where things are" }
-    ]
-  },
-  "env": {
     "ignore": [
-      "ANTHROPIC_API_URL", "OPENAI_API_URL", "GEMINI_API_URL", "ACCOUNTS_DIR", "GITHUB_API_URL", "GITHUB_WEB_URL", "TEST_DATABASE_URL",
-      "CLAUDE_RUNNER_URL", "CODEX_RUNNER_URL", "GEMINI_RUNNER_URL", "OPENAI_AUTH_URL",
-      "RUNNER_ENGINES", "RUNNER_HOST", "RUNNER_PORT", "RUNNER_TOKEN_FILE",
-      "SERVER_URL", "WORKSPACES_DIR", "COMPOSE_FILE"
+      "**/test/bin/**",
+      "vitest.config.ts"
+    ],
+    "rules": [
+      {
+        "type": "presence",
+        "id": "package-files",
+        "roots": [
+          "apps/*",
+          "packages/*"
+        ],
+        "require": [
+          "package.json",
+          "tsconfig.json"
+        ],
+        "why": "without them `pnpm check` skips the package"
+      },
+      {
+        "type": "structure",
+        "id": "package-folders",
+        "roots": [
+          "apps/*",
+          "packages/*"
+        ],
+        "allowedSubfolders": [
+          "src",
+          "test",
+          "public",
+          "migrations"
+        ],
+        "why": "tests are only found in test/"
+      },
+      {
+        "type": "structure",
+        "id": "domains",
+        "roots": "apps/server/src",
+        "allowedSubfolders": [
+          "api",
+          "platform",
+          "settings",
+          "github",
+          "engines",
+          "flows",
+          "follows",
+          "reviews",
+          "inbox",
+          "tools"
+        ],
+        "decision": "domains",
+        "why": "a folder is a domain of Torii, not a kind of file"
+      },
+      {
+        "type": "structure",
+        "id": "web-domains",
+        "roots": "apps/web/src",
+        "allowedSubfolders": [
+          "common",
+          "inbox",
+          "reviews",
+          "flow",
+          "settings",
+          "fonts"
+        ],
+        "decision": "domains",
+        "why": "a folder is a part of the panel, not a kind of file"
+      },
+      {
+        "type": "structure",
+        "id": "server-names",
+        "roots": [
+          "apps/server/src",
+          "apps/server/src/*",
+          "packages/*/src"
+        ],
+        "filenamePatterns": [
+          "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.ts$"
+        ],
+        "why": "one word or a few, in kebab-case"
+      },
+      {
+        "type": "structure",
+        "id": "script-names",
+        "roots": "scripts",
+        "filenamePatterns": [
+          "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.ts$",
+          "^tsconfig\\.json$"
+        ],
+        "why": "what builds the npm package, in kebab-case"
+      },
+      {
+        "type": "structure",
+        "id": "web-names",
+        "roots": [
+          "apps/web/src",
+          "apps/web/src/{common,inbox,reviews,flow,settings}"
+        ],
+        "filenamePatterns": [
+          "^[A-Z][A-Za-z]+\\.tsx$",
+          "^main\\.tsx$",
+          "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.(ts|css)$"
+        ],
+        "why": "components in PascalCase.tsx, the rest in kebab-case"
+      },
+      {
+        "type": "structure",
+        "id": "test-names",
+        "roots": "apps/*/test",
+        "filenamePatterns": [
+          "\\.test\\.ts$"
+        ],
+        "why": "Vitest skips any other name"
+      },
+      {
+        "type": "no-passthrough",
+        "id": "no-passthrough",
+        "roots": [
+          "apps/*/src",
+          "packages/*/src"
+        ],
+        "why": "import from where things are"
+      }
     ]
   },
-  "licenses": { "forbid": ["GPL-*", "AGPL-*", "SSPL-*", "BUSL-*"], "includeDev": true }
+  "licenses": {
+    "forbid": [
+      "GPL-*",
+      "AGPL-*",
+      "SSPL-*",
+      "BUSL-*"
+    ],
+    "includeDev": true
+  }
 }

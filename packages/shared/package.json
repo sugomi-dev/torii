@@ -6,8 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/types.ts",
-    "./flow": "./src/flow.ts",
-    "./same-secret": "./src/same-secret.ts"
+    "./flow": "./src/flow.ts"
   },
   "scripts": {
     "check": "tsc"

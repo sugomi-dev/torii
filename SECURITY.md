@@ -5,7 +5,7 @@ private, in **Security → Report a vulnerability** of this repository, or write
 
 Say what someone could do with it and how to reproduce it. Never send real tokens, keys or private code.
 
-What matters most: reaching a GitHub token, an AI account or the reviews of another person, a pull request that makes Torii run its
-code or publish something nobody decided, and signing in without an invitation.
+What matters most: a pull request that makes Torii run its code, read something outside its own folder, or publish something nobody
+decided; and a site or another user of the computer that reaches the panel or a GitHub token.
 
-Only the latest version of `main` gets fixes.
+Only the latest version gets fixes.

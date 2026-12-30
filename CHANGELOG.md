@@ -1,7 +1,17 @@
 # Changelog
 
-What changes for whoever uses Torii or runs their own. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
+What changes for whoever uses Torii. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
 minor version can ask something of you when you update, and this page says what.
+
+## 0.2.0 (unreleased)
+
+Torii now runs on your computer: `npm install -g @sugomi-dev/torii`.
+
+- It uses the `gh`, `claude` and `codex` you are already signed in to. There is no GitHub App to install in an organization, and no key to copy.
+- Settings shows which programs were found, tests them, and lets you choose the account, the model, and where they are.
+- Notices come from the browser, instead of by email.
+- You can also have reviewed what is asked from your teams.
+- Gone: the hosted version, with its Docker images, invitations and API keys, and Gemini. Nothing is moved from a 0.1 installation; what it published is on GitHub.
 
 ## 0.1.0 (2026-12-29)
 

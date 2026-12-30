@@ -3,9 +3,9 @@ import type { Engine, Flow } from "@torii/shared";
 import { DEFAULT_STEPS, FIXED_LABELS, type FlowKind, STEP_LIMITS, type Step } from "@torii/shared/flow";
 import { Refused } from "../platform/refused.ts";
 
-/** The steps to use: the user's, or the built-in ones. `chosen` is who did each of those before the steps could be edited. */
-export function stepsOf(kind: FlowKind, saved: Step[] | null, chosen: Record<string, Engine>): Step[] {
-  return saved ?? DEFAULT_STEPS[kind].map((s) => ({ ...s, engine: chosen[s.id] ?? s.engine }));
+/** The steps to use: the user's, or the built-in ones. */
+export function stepsOf(kind: FlowKind, saved: Step[] | null): Step[] {
+  return saved ?? DEFAULT_STEPS[kind].map((s) => ({ ...s }));
 }
 
 /**

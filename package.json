@@ -1,8 +1,8 @@
 {
   "name": "torii",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Self-hosted pull request reviews by Claude Code and Codex, on a flow you can watch.",
+  "description": "Your pull requests, read by Claude Code and Codex before you open them. Runs on your computer, with the accounts you already have.",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
@@ -10,19 +10,19 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "docker compose --env-file .env -f infra/docker-compose.dev.yml up --build",
-    "build": "pnpm --filter @torii/web build",
-    "check": "pnpm -r --parallel check && pnpm check:graph",
-    "check:graph": "sugomi dead && sugomi check && sugomi env && sugomi licenses && sugomi doctor --strict && sugomi decisions --write --check && sugomi map --check",
+    "dev": "pnpm --parallel --filter @torii/server --filter @torii/web dev",
+    "build": "node scripts/pack.ts",
+    "check": "tsc -p scripts && pnpm -r --parallel check && pnpm check:graph",
+    "check:graph": "sugomi dead && sugomi check && sugomi licenses && sugomi doctor --strict && sugomi decisions --write --check && sugomi map --check",
     "docs:graph": "sugomi decisions --write && sugomi map",
     "test": "vitest run",
-    "db:generate": "pnpm --filter @torii/server exec drizzle-kit generate",
-    "db": "docker compose -f infra/docker-compose.dev.yml up -d --wait postgres"
+    "db:generate": "pnpm --filter @torii/server exec drizzle-kit generate"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "sugomi": "0.14.1",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

@@ -1,5 +1,5 @@
 import type { Pull } from "@torii/shared";
-import type { Conversation, InboxPull, Installation, ReviewRequest } from "./types.ts";
+import type { Conversation, InboxPull, ReviewRequest } from "./types.ts";
 
 /** GitHub answered, and the answer was no. */
 export class GitHubError extends Error {
@@ -36,36 +36,6 @@ export class GitHub {
 
   /** Who the token belongs to. */
   async me(): Promise<{ id: number; login: string }> { const { id, login } = await this.#request("/user"); return { id, login }; }
-  /** Null when there is no such person. */
-  async person(login: string): Promise<{ id: number; login: string } | null> {
-    try {
-      const { id, login: name, type } = await this.#request(`/users/${encodeURIComponent(login)}`);
-      return type === "User" ? { id, login: name } : null;
-    } catch (e) { if (e instanceof GitHubError && e.status === 404) return null; throw e; }
-  }
-
-  /** The accounts where the app is installed and the user can see it. */
-  async installations(): Promise<Installation[]> {
-    const { installations } = await this.#request("/user/installations?per_page=100");
-    return installations.map((i: any) => ({
-      account: i.account.login ?? i.account.slug, all: i.repository_selection === "all", url: i.html_url, suspended: !!i.suspended_at, permissions: i.permissions,
-    }));
-  }
-
-  /** Whether the app is installed in the repository. Without it a public one can be read, but GitHub takes no review. */
-  async installedIn(repo: string): Promise<boolean> {
-    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-    const { installations } = await this.#request("/user/installations?per_page=100");
-    const found = installations.find((i: any) => same(i.account.login ?? i.account.slug, repo.split("/")[0]!));
-    if (!found || found.suspended_at) return false;
-    if (found.repository_selection === "all") return true;
-    for (let page = 1; ; page++) {
-      const { repositories } = await this.#request(`/user/installations/${found.id}/repositories?per_page=100&page=${page}`);
-      if (repositories.some((r: any) => same(r.full_name, repo))) return true;
-      if (repositories.length < 100) return false;
-    }
-  }
-
   /** Open PRs waiting for the user's review. `complete` is false when GitHub gave up early. */
   async reviewRequests(includeTeams: boolean): Promise<{ pulls: (InboxPull & { updatedAt: number })[]; complete: boolean }> {
     const q = `is:open is:pr archived:false ${includeTeams ? "review-requested" : "user-review-requested"}:@me`;

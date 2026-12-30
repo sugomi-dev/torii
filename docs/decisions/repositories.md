@@ -6,7 +6,7 @@ status: accepted
 
 # The domains don't know the database
 
-> They ask an interface, that says what is kept and not how. The one in Drizzle only sees the data of one user, so no other code can forget to check whose it is.
+> They ask an interface, that says what is kept and not how.
 
 <!-- sugomi:yours -->
 
@@ -18,7 +18,7 @@ _Everything between these two markers is yours. sugomi never rewrites it._
 
 ## Considered and rejected
 
-- **Queries where they are needed** (refused by `sql-in-repositories`) — each one would have to remember to filter by user
+- **Queries where they are needed** (refused by `sql-in-repositories`) — every domain would depend on the tables of the others
 
 ## What keeps it
 

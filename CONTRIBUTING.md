@@ -17,20 +17,20 @@ Security problems go through [another way](SECURITY.md). What you send is under 
 
 ```sh
 mise install && pnpm install
-pnpm dev     # everything in Docker, reloading as you edit: http://localhost:5173
-pnpm db      # only Postgres, enough for the tests
-pnpm test    # Vitest: real server, runner, Postgres and git; fake GitHub and AIs
+pnpm dev     # reloads as you edit; keeps its data in ./data
+pnpm test    # Vitest: real server, database and git; fake GitHub, gh and AIs
 pnpm check   # types, then the rules of sugomi.json
+pnpm build   # the npm package, in dist/
 ```
 
-`pnpm dev` only needs `OWNER_LOGIN` in `.env`. Its data and sign-ins are separate
-from the real installation: add `-f infra/docker-compose.dev.yml` to the `docker compose exec claude claude auth login` that signs in to Claude Code. After changing
-dependencies, run it again.
+`pnpm dev` prints a link that opens the panel. It uses your real `gh`, `claude` and `codex`, so what you publish there is published. It uses the same port as an
+installed Torii: stop that one first, or set `TORII_PORT`.
 
 `pnpm check` also runs [sugomi](https://github.com/sugomi-dev/sugomi-js), set up in `sugomi.json`: unused code and
-dependencies, variables missing from `.env.example`, licenses, and the rules of the
-[architecture](docs/architecture.md). A variable that is not for whoever installs Torii goes in `env.ignore`.
+dependencies, licenses, and the rules of the [architecture](docs/architecture.md).
 In Claude Code, the same rules refuse a write that breaks them.
+
+**Releasing.** Change the version in `package.json` and the changelog, run `pnpm build`, try it with `npm install -g ./dist`, and then `npm publish ./dist`.
 
 **Translating the panel.** The texts are in `apps/web/public/locales`, served as static files: one file for the panel, and one for what
 the server says. Copy the ones of an existing language, translate, and list them in `apps/web/src/i18n.ts`.
@@ -39,7 +39,6 @@ The tests tell you if a text is missing.
 | | |
 |---|---|
 | `apps/web` | The panel: Vite, React, React Flow |
-| `apps/server` | tRPC API, GitHub, and the executor that walks the graph: Node, Hono, Postgres |
-| `apps/runner` | Runs the Claude Code, Codex and Antigravity (Gemini) CLIs. The only part with access to them |
-| `packages/shared` | Types used by all of them |
-| `infra` | The Dockerfile, and one compose file for each: production, Coolify and development |
+| `apps/server` | The `torii` command: the API of the panel, GitHub, the programs it starts, and the executor that walks the graph. Node, Hono, tRPC, PGlite |
+| `packages/shared` | Types used by both |
+| `scripts` | What builds the npm package |

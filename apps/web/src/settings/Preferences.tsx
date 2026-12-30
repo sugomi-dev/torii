@@ -31,13 +31,23 @@ export function Language({ state, act }: { state: AppState; act: Act }) {
         <li>
         <label htmlFor="language"><strong>{t("settings.language.reviews")}</strong></label>
         <select id="language" value={state.language} disabled={busy} onChange={(e) => void run(() => client.settings.setLanguage.mutate({ language: e.target.value as Name }))}>
-          {/* REVIEW_LANGUAGE can hold any other. */}
-          {!(state.language in LANGUAGES) && <option value={state.language}>{state.language}</option>}
           {Object.entries(LANGUAGES).map(([name, label]) => <option key={name} value={name}>{name ? label : t("settings.language.samePull")}</option>)}
         </select>
         </li>
       </ul>
       <p className="soft">{t("settings.language.about")}</p>
+    </section>
+  );
+}
+
+/** Whose requests start a review. */
+export function Requests({ state, act }: { state: AppState; act: Act }) {
+  const { t } = useTranslation();
+  const [busy, run] = useBusy(act);
+  return (
+    <section>
+      <h2>{t("settings.requests.title")}</h2>
+      <label className="auto"><input type="checkbox" checked={state.teams} disabled={busy} onChange={(e) => { const on = e.target.checked; void run(() => client.settings.setTeams.mutate({ on })); }} /><span>{t("settings.requests.teams")}<span className="soft small">{t("settings.requests.about")}</span></span></label>
     </section>
   );
 }

@@ -3,7 +3,7 @@ import type { ChatMessage, Finding, Flow, FollowUp, LogLine, NodeState, NodeStat
 /** What a list of reviews shows of each: the status of every step, and how serious the findings are. */
 export interface Overview { statuses: Record<string, NodeStatus>; severities: Severity[]; threads: number }
 
-/** The reviews of one user, with the state of their steps. */
+/** The reviews, with the state of their steps. */
 export interface RunRepository {
   /** False when the pull request already has an open run. */
   create(id: string, pull: Pull, flow: Flow, follow?: FollowUp | null): Promise<boolean>;

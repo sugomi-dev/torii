@@ -2,7 +2,7 @@ import type { FollowState } from "./rules.ts";
 
 export interface Follow { repo: string; number: number; runId: string; state: FollowState }
 
-/** The pull requests of one user whose author has something to answer. */
+/** The pull requests whose author has something to answer. */
 export interface FollowRepository {
   all(): Promise<Follow[]>;
   get(repo: string, number: number): Promise<Follow | null>;

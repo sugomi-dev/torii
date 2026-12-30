@@ -21,23 +21,21 @@ export const runRouter = t.router({
   logs: authed.input(runId.extend({ node: z.string() })).query(({ ctx: { me }, input }) => me.data.logs.of(input.id, input.node)),
   start: authed.input(z.object({ repo: z.string(), number: z.int() })).mutation(async ({ ctx: { me }, input: { repo, number } }) => {
     const known = [...(await me.data.pulls.all()), ...(await me.data.runs.list()).map((r) => r.pull)].some((p) => p.repo === repo && p.number === number);
-    const github = (await me.accounts.get())?.github;
+    const github = (await me.account.get())?.github;
     if (!known || !github) throw new Refused("Unknown pull request.");
     return { id: await me.executor.start(await github.pull(repo, number)) };
   }),
   /** Any pull request the user points to, even one that nobody asked them to review. */
-  /** With no `id`, nothing started: the review could not be published there, so the user has to say `anyway`. */
-  startLink: authed.input(z.object({ link: z.string().max(500), anyway: z.boolean().default(false) })).mutation(async ({ ctx: { me }, input }) => {
+  startLink: authed.input(z.object({ link: z.string().max(500) })).mutation(async ({ ctx: { me }, input }) => {
     const [, repo, number] = /([\w-]+\/(?!\.\.?\/)[\w.-]+)\/pull\/(\d{1,9})(?:\D|$)/.exec(input.link) ?? [];
     if (!repo || !number) throw new Refused("That is not the link of a pull request.");
-    const github = (await me.accounts.get())?.github;
-    if (!github) throw new Refused("GitHub is disconnected. Sign in again.");
+    const github = (await me.account.get())?.github;
+    if (!github) throw new Refused("gh is not signed in. Run: gh auth login");
     const pull = await github.pull(repo, Number(number)).catch((e) => {
-      if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Refused("Torii can't see this pull request. Choose its repository first.");
+      if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Refused("The account of gh can't see this pull request.");
       throw e;
     });
-    if (!input.anyway && !(await github.installedIn(pull.repo))) return { id: null, repo: pull.repo };
-    return { id: await me.executor.start(pull), repo: pull.repo };
+    return { id: await me.executor.start(pull) };
   }),
   /** Asked by the browser while a round waits, because asking GitHub takes a moment. */
   stale: authed.input(runId).query(async ({ ctx: { me }, input }) => {

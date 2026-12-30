@@ -1,8 +1,5 @@
 import type { Pull, ReviewEvent } from "@torii/shared";
 
-/** An account where the app is installed. */
-export interface Installation { account: string; all: boolean; url: string; suspended: boolean; permissions: Record<string, string> }
-
 /** A pull request in the list of those that wait for the user. */
 export type InboxPull = Pick<Pull, "repo" | "number" | "title" | "author" | "url">;
 

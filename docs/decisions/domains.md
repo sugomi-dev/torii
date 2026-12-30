@@ -26,7 +26,6 @@ _Everything between these two markers is yours. sugomi never rewrites it._
 - `web-inbox`
 - `web-reviews`
 - `web-settings`
-- `web-sign-in`
 - `web-common`
 - `domains`
 - `web-domains`
