@@ -150,6 +150,8 @@ test("only a link of this Torii opens the panel, once, and only from the panel i
   assert.ok(session);
   assert.equal(await enter(url), "", "a link works once");
 
+  assert.equal((await torii.app.request(`${PANEL}/`, { headers: { host: new URL(PANEL).host } })).headers.get("cache-control"), "no-cache", "after an update, the browser asks for the new page");
+
   github.requested = [1];
   origin = "http://evil.test";
   assert.notEqual(await outcome(api.checkNow.mutate()), "ok");

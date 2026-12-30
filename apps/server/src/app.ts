@@ -51,7 +51,8 @@ export async function createApp(config: Config) {
     const until = links.get(code);
     links.delete(code);
     if (until && until > Date.now()) setCookie(c, "torii", session, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: COOKIE_S });
-    return c.redirect("/");
+    // Not only "/": browsers may still keep that page of a version that didn't tell them to ask again.
+    return c.redirect("/?panel");
   });
 
   const mayAsk = (c: Context) => same(getCookie(c, "torii") ?? "", session);
@@ -60,6 +61,8 @@ export async function createApp(config: Config) {
     const context = { me: mayAsk(c) ? torii : null };
     return fetchRequestHandler({ endpoint: "/trpc", req: c.req.raw, router, createContext: () => context });
   });
+  // After an update, an old page would talk to a new engine. Only the files with a hash in the name never change.
+  app.use("/*", async (c, next) => { await next(); c.header("cache-control", c.req.path.startsWith("/assets/") && c.res.ok ? "public, max-age=31536000, immutable" : "no-cache"); });
   app.use("/*", serveStatic({ root: config.panelDir }));
 
   await torii.talks.resume();
