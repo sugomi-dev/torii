@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Change, Finding, ReviewEvent, Severity } from "@torii/shared";
+import type { Change, Finding, ReviewEvent, RuledOut, Severity } from "@torii/shared";
 import { SEVERITIES } from "@torii/shared";
 import type { ParsedDiff } from "./diff.ts";
 import type { ReviewRequest } from "../github/types.ts";
@@ -60,12 +60,30 @@ export function withoutSource(f: Finding, source: string): Finding | null {
   return { ...f, title, body: body + rest.join(""), source: sources.join(", ") };
 }
 
+/**
+ * Applies what the check concluded. A finding only leaves the list with a reason: one the AI forgot, or
+ * turned down without saying why, stays as it was.
+ */
+export function checkFindings(findings: Finding[], raw: unknown): { findings: Finding[]; ruledOut: RuledOut[] } {
+  if (!Array.isArray(raw)) throw new Error("The reviewer's answer has no list of conclusions.");
+  const ruledOut: RuledOut[] = [];
+  const kept = findings.flatMap(({ adjusted: _, ...f }): Finding[] => {
+    const said = raw.find((r) => r?.id === f.id);
+    const reason = typeof said?.reason === "string" ? said.reason.trim().slice(0, 4000) : "";
+    if (!reason) return [f];
+    if (said.verdict === "refuted") { ruledOut.push({ ...f, reason }); return []; }
+    if (!SEVERITIES.includes(said.severity) || said.severity === f.severity) return [f];
+    return [{ ...f, severity: said.severity, adjusted: { from: f.severity, reason } }];
+  });
+  return { findings: bySeverity(kept), ruledOut };
+}
+
 export function nextId(findings: Finding[]): string {
   return `f${Math.max(0, ...findings.map((f) => Number(f.id.slice(1)))) + 1}`;
 }
 
 type FindingChange = Exclude<Change, { action: "thread" }>;
-const bySeverity = (findings: Finding[]) => [...findings].sort((a, b) => rank(a.severity) - rank(b.severity));
+export const bySeverity = (findings: Finding[]) => [...findings].sort((a, b) => rank(a.severity) - rank(b.severity));
 const sameText = (a: Finding, b: Finding) => (["path", "line", "severity", "title", "body"] as const).every((k) => a[k] === b[k]);
 
 /**

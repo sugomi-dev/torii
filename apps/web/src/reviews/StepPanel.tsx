@@ -1,4 +1,4 @@
-import { ENGINES, ENGINE_NAME, type Engine, type Thread } from "@torii/shared";
+import { ENGINES, ENGINE_NAME, type Engine, type RuledOut, type Thread } from "@torii/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Act } from "../common/act.ts";
@@ -8,6 +8,7 @@ import { locale, tr } from "../common/i18n.ts";
 import { canRunAgain } from "./Decision.tsx";
 import { FindingView } from "./FindingView.tsx";
 import { duration } from "./Graph.tsx";
+import { RuledOutView } from "./RuledOutView.tsx";
 import { ThreadView } from "./Threads.tsx";
 
 /** What one step of a review did. */
@@ -35,7 +36,7 @@ export function StepPanel({ detail, nodeId, engines, act }: { detail: RunDetail;
           </>
         )}
       </div>
-      {again && (engine ? <p className="soft small">{node.type === "recheck" ? t("step.rechecks") : t("step.replaces", { step: tr(node.label) })}</p>
+      {again && (engine ? <p className="soft small">{node.type === "recheck" ? t("step.rechecks") : node.type === "verify" ? t("step.verifies") : t("step.replaces", { step: tr(node.label) })}</p>
         : <p className="warning small">{t("step.noAI")} <a href="#settings">{t("common.openSettings")}</a></p>)}
       <p className="soft">
         {t(`status.${state.status}`)}
@@ -55,6 +56,12 @@ export function StepPanel({ detail, nodeId, engines, act }: { detail: RunDetail;
         <div className="results">
           {!o.threads.length && <p>{t("thread.none")}</p>}
           <div className="finding-grid">{o.threads.map((thread: Thread) => <ThreadView key={thread.id} t={thread} />)}</div>
+        </div>
+      )}
+      {node.type === "verify" && state.status === "done" && o && (
+        <div className="results">
+          <p>{o.ruledOut.length ? t("verify.about") : t("verify.none")}</p>
+          <div className="finding-grid">{o.ruledOut.map((f: RuledOut) => <RuledOutView key={f.id} f={f} />)}</div>
         </div>
       )}
       <div className="aside">

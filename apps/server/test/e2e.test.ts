@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTRPCClient, httpLink } from "@trpc/client";
 import { afterAll, beforeAll, test } from "vitest";
+import { ruledOut, verifyStep } from "@torii/shared/flow";
 import { createApp } from "../src/app.ts";
 import { type Config, loadConfig } from "../src/platform/config.ts";
 import type { Notice } from "../src/reviews/executor.ts";
@@ -422,6 +423,54 @@ test("the user's own steps review, and a review in progress keeps the ones it st
   await api.flow.reset.mutate({ kind: "review" });
   assert.deepEqual((await api.state.query()).flows.review, { steps, custom: false });
   for (const run of [before.id, d.run.id]) await api.run.discard.mutate({ id: run });
+});
+
+test("the findings are checked before the user reads them, if they want", async () => {
+  const { steps } = (await api.state.query()).flows.review;
+  await api.flow.save.mutate({ kind: "review", steps: [...steps, verifyStep("claude")] });
+  const checked = () => JSON.parse(readFileSync(join(home, "checked"), "utf8"));
+  const list = (d: any) => d.nodes.find((n: any) => n.nodeId === "approval").output.findings.map((f: any) => `${f.id} ${f.severity} ${f.adjusted?.from ?? ""}`.trim());
+  const out = (d: any) => ruledOut(d.run.flow, d.nodes).map((f) => `${f.id} ${f.reason}`);
+  const id = await request(290);
+  let d = await reach(id, "waiting");
+  const again = async (node: string) => { await api.run.rerun.mutate({ id, node, engine: node === "security" ? "codex" : "claude" }); return (d = await reach(id, "waiting")); };
+  assert.deepEqual([checked(), list(d), out(d)], [["f1", "f2"], ["f1 medium high"], ["f2 There is no line 900."]]);
+
+  // What the user decided about the others stays, and only what is new is checked.
+  await api.chat.send.mutate({ id, engine: "claude", text: "Is it that bad?" });
+  await until("answer", async () => (await detail(id)).messages.at(-1)?.status === "done");
+  d = await detail(id);
+  assert.deepEqual(list(d), ["f3 high", "f1 low"], "a new finding never takes the id of one that was ruled out");
+  await again("security");
+  assert.deepEqual([checked(), list(d), out(d)], [["f4"], ["f3 high", "f4 medium", "f1 low"], ["f2 There is no line 900."]], "only the new one was checked");
+  await again("bugs");
+  assert.deepEqual([checked(), out(d)], [["f5"], ["f5 There is no line 900."]], "found again, and ruled out again");
+
+  assert.equal(await outcome(api.run.restore.mutate({ id, finding: "f5" })), "ok");
+  assert.equal(await outcome(api.run.restore.mutate({ id, finding: "f5" })), "CONFLICT");
+  d = await detail(id);
+  assert.deepEqual([list(d).includes("f5 low"), out(d)], [true, []]);
+  const before = list(d);
+  writeFileSync(join(home, "check-fails"), "");
+  await again("verify");
+  assert.deepEqual([d.nodes.find((n: any) => n.nodeId === "verify")!.status, list(d), out(d)], ["failed", before, []], "failing changes nothing");
+  rmSync(join(home, "check-fails"));
+  await again("verify");
+  assert.deepEqual([checked().length, out(d)], [before.length, ["f5 There is no line 900."]], "asked for, so it looks at everything");
+
+  const published = github.reviews.length;
+  await api.run.approve.mutate({ id, event: "COMMENT", body: "", selected: ["f1", "f5"] });
+  await reach(id, "done");
+  assert.deepEqual([github.reviews.length, github.reviews.at(-1).comments.length, github.reviews.at(-1).body], [published + 1, 1, ""], "what was ruled out is not published");
+
+  // Without the check there is still a review, with everything in it.
+  writeFileSync(join(home, "check-fails"), "");
+  const second = await reach(await request(291), "waiting");
+  assert.deepEqual([list(second), out(second)], [["f1 high", "f2 low"], []]);
+  rmSync(join(home, "check-fails"));
+  await api.run.discard.mutate({ id: second.run.id });
+  await api.flow.reset.mutate({ kind: "review" });
+  github.requested = github.requested.filter((n) => n < 290);
 });
 
 test("reviews follow the pull request's language until the user picks one", async () => {

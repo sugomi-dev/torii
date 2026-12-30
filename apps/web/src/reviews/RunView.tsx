@@ -1,3 +1,4 @@
+import { isReviewer } from "@torii/shared/flow";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Act } from "../common/act.ts";
@@ -38,7 +39,7 @@ export function RunView({ id, state, act, start }: { id: string; state: AppState
         </div>
       </div>
       {error && <p className="error">{tr(error.message)}</p>}
-      <div className="graph" style={{ height: graphHeight(run.flow.nodes.filter((n) => n.engine).length) }}><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
+      <div className="graph" style={{ height: graphHeight(run.flow.nodes.filter(isReviewer).length) }}><Graph detail={detail} selected={selected} onSelect={setPicked} /></div>
       {run.flow.nodes.find((n) => n.id === selected)?.type === "approval"
         ? <Decision key={id} autopilot={state.autopilot} detail={detail} engines={state.engines} act={act} show={setPicked} />
         : <StepPanel key={selected} detail={detail} nodeId={selected} engines={state.engines} act={act} />}

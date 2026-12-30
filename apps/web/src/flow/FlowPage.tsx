@@ -1,8 +1,8 @@
 import { Background, Handle, type Node, type NodeProps, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ENGINES, ENGINE_NAME, type FlowNode } from "@torii/shared";
-import { FLOW_KINDS, type FlowKind, STEP_LIMITS, type Step, flowOf } from "@torii/shared/flow";
+import { ENGINES, ENGINE_NAME, type Engine, type FlowNode } from "@torii/shared";
+import { FLOW_KINDS, type FlowKind, STEP_LIMITS, type Step, flowOf, isReviewer, verifyStep } from "@torii/shared/flow";
 import type { Act } from "../common/act.ts";
 import { type AppState, client, refreshState } from "../common/api.ts";
 import { FIT, SIZE, graphHeight, useFit } from "../common/canvas.ts";
@@ -33,13 +33,13 @@ const nodeTypes = { edit: Box };
 function Canvas({ kind, steps, selected, onSelect }: { kind: FlowKind; steps: Step[]; selected: string; onSelect: (id: string) => void }) {
   const { t } = useTranslation();
   const full = steps.length >= STEP_LIMITS.steps;
-  const rows = steps.length + (full ? 0 : 1);
+  const rows = steps.filter(isReviewer).length + (full ? 0 : 1);
   const flow = useMemo(() => flowOf(kind, steps), [kind, steps]);
   const nodes = useMemo<EditNode[]>(() => {
     const box = (id: string, position: { x: number; y: number }, node: FlowNode | null, name: string): EditNode => ({
       id, type: "edit", ...SIZE, measured: SIZE, position, selected: id === selected, data: { node }, ariaLabel: name,
     });
-    const last = flow.nodes.filter((n) => n.engine).at(-1);
+    const last = flow.nodes.filter(isReviewer).at(-1);
     return [
       ...flow.nodes.map((n) => box(n.id, n.position, n, tr(n.label))),
       ...(full ? [] : [box(ADD, { x: last?.position.x ?? 260, y: last ? last.position.y + 110 : 0 }, null, t("flow.add"))]),
@@ -61,11 +61,11 @@ function Canvas({ kind, steps, selected, onSelect }: { kind: FlowKind; steps: St
 
 function StepForm({ step, engines, only, change, remove }: { step: Step; engines: AppState["engines"]; only: boolean; change: (part: Partial<Step>) => void; remove: () => void }) {
   const { t } = useTranslation();
-  const recheck = step.type === "recheck";
+  const review = step.type === "review";
   return (
     <section className="step-form">
-      <h2>{step.label || t("flow.unnamed")}</h2>
-      {recheck ? <p className="soft">{t("flow.recheckAbout")}</p> : (
+      <h2>{tr(step.label) || t("flow.unnamed")}</h2>
+      {!review ? <p className="soft">{t(step.type === "verify" ? "flow.verifyAbout" : "flow.recheckAbout")}</p> : (
         <div className="field">
           <label htmlFor="step-name">{t("flow.name")}</label>
           <input id="step-name" type="text" required maxLength={STEP_LIMITS.label} value={step.label} onChange={(e) => change({ label: e.target.value })} />
@@ -75,27 +75,28 @@ function StepForm({ step, engines, only, change, remove }: { step: Step; engines
       <div className="field">
         <label htmlFor="step-engine">{t("flow.engine")}</label>
         <EngineSelect id="step-engine" engines={engines} value={step.engine} onChange={(engine) => change({ engine })} />
-        <p className="soft small">{t("flow.engineHint")}</p>
+        <p className="soft small">{step.type === "verify" && `${t("flow.verifyEngineHint")} `}{t("flow.engineHint")}</p>
       </div>
-      {!recheck && (
+      {review && (
         <div className="field">
           <label htmlFor="step-prompt">{t("flow.prompt")}</label>
           <textarea id="step-prompt" required rows={6} maxLength={STEP_LIMITS.prompt} value={step.prompt} placeholder={t("flow.promptPlaceholder")} onChange={(e) => change({ prompt: e.target.value })} />
           <p className="soft small">{t("flow.promptHint")}</p>
         </div>
       )}
-      {!recheck && <div className="row"><button type="button" className="quiet" disabled={only} title={only ? t("flow.onlyOne") : undefined} onClick={remove}>{t("flow.remove")}</button></div>}
+      {step.type !== "recheck" && <div className="row"><button type="button" className="quiet" disabled={only} title={only ? t("flow.onlyOne") : undefined} onClick={remove}>{t("flow.remove")}</button></div>}
     </section>
   );
 }
 
-function Add({ add }: { add: (label: string, prompt: string) => void }) {
+function Add({ add, addVerify }: { add: (label: string, prompt: string) => void; addVerify: (() => void) | null }) {
   const { t } = useTranslation();
   return (
     <section className="step-form">
       <h2>{t("flow.add")}</h2>
       <p className="soft">{t("flow.addAbout")}</p>
       <ul className="presets">
+        {addVerify && <li><button type="button" onClick={addVerify}><strong>{t("flow.verify")}</strong><span className="soft small">{t("flow.verifyShort")}</span></button></li>}
         {PRESETS.map((p) => (
           <li key={p}>
             <button type="button" onClick={() => (p === "blank" ? add("", "") : add(t(`flow.presets.${p}.label`), t(`flow.presets.${p}.prompt`)))}>
@@ -137,6 +138,14 @@ function Editor({ kind, state, act }: { kind: FlowKind; state: AppState; act: Ac
     setDraft([...steps, { id, type: "review", label, prompt, engine }]);
     setPicked(id);
   };
+  /** Another AI than the one that finds the most, if there is one: nobody doubts their own work well. */
+  const addVerify = () => {
+    const load = (e: Engine) => steps.filter((s) => s.type === "review" && s.engine === e).length;
+    const ready = ENGINES.filter((e) => state.engines[e].ready);
+    const step = verifyStep([...(ready.length ? ready : ENGINES)].sort((a, b) => load(a) - load(b))[0]!);
+    setDraft([...steps, { ...step, label: tr(step.label) }]);
+    setPicked(step.id);
+  };
   const commit = async (work: () => Promise<unknown>) => {
     setBusy(true);
     if (await act(async () => { await work(); await refreshState(); })) { setDraft(null); setPicked(null); }
@@ -162,11 +171,11 @@ function Editor({ kind, state, act }: { kind: FlowKind; state: AppState; act: Ac
         </div>
       </div>
       {step ? (
-        <StepForm key={step.id} step={step} engines={state.engines} only={kind === "review" && reviewers === 1}
+        <StepForm key={step.id} step={step} engines={state.engines} only={kind === "review" && step.type === "review" && reviewers === 1}
           change={(part) => setDraft(steps.map((s) => (s.id === step.id ? { ...s, ...part } : s)))}
           remove={() => { setDraft(steps.filter((s) => s.id !== step.id)); setPicked(null); }} />
       ) : fixed ? <section className="step-form"><h2>{tr(fixed.label)}</h2><p className="soft">{t(`flow.fixed.${fixed.type as "checkout"}`)}</p></section>
-        : <Add add={add} />}
+        : <Add add={add} addVerify={kind === "review" && !steps.some((s) => s.type === "verify") ? addVerify : null} />}
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import { type AutopilotStop, ENGINES, type Finding, type ReviewEvent } from "@torii/shared";
+import { ruledOut } from "@torii/shared/flow";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Act } from "../common/act.ts";
@@ -7,6 +8,7 @@ import { useDraft } from "../common/drafts.ts";
 import { steps, tr } from "../common/i18n.ts";
 import { Chat } from "./Chat.tsx";
 import { FindingView } from "./FindingView.tsx";
+import { RuledOutView } from "./RuledOutView.tsx";
 import { ThreadView, useThreads } from "./Threads.tsx";
 
 const EVENTS: ReviewEvent[] = ["REQUEST_CHANGES", "COMMENT", "APPROVE"];
@@ -14,9 +16,9 @@ const EVENTS: ReviewEvent[] = ["REQUEST_CHANGES", "COMMENT", "APPROVE"];
 /** A finished reviewer can run again until the decision is made. */
 export function canRunAgain({ run, nodes }: RunDetail, nodeId: string) {
   const status = (id: string) => nodes.find((n) => n.nodeId === id)?.status;
-  const approval = run.flow.nodes.find((n) => n.type === "approval")!;
+  const merge = run.flow.nodes.find((n) => n.type === "merge")!;
   return run.flow.nodes.find((n) => n.id === nodeId)?.engine && ["done", "failed"].includes(status(nodeId)!)
-    && (run.status === "waiting" || (run.status === "running" && status(approval.id) === "pending"));
+    && (run.status === "waiting" || (run.status === "running" && status(merge.id) === "pending"));
 }
 
 export function Decision({ detail, engines, autopilot, act, show }: { detail: RunDetail; autopilot: boolean; engines: AppState["engines"]; act: Act; show: (nodeId: string) => void }) {
@@ -24,7 +26,10 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
   const { run, nodes, own } = detail;
   const node = run.flow.nodes.find((n) => n.type === "approval")!;
   const state = nodes.find((n) => n.nodeId === node.id)!;
-  const merge = nodes.find((n) => run.flow.edges.some((e) => e.from === n.nodeId && e.to === node.id));
+  const merge = nodes.find((n) => n.nodeId === run.flow.nodes.find((x) => x.type === "merge")!.id);
+  const verify = run.flow.nodes.find((n) => n.type === "verify");
+  const unchecked = verify && nodes.find((n) => n.nodeId === verify.id)?.status === "failed";
+  const out = ruledOut(run.flow, nodes);
   const findings: Finding[] = state.output?.findings ?? [];
   const follow = !!run.follow;
   const [threads, editThread] = useThreads(run.id, state.output?.threads ?? []);
@@ -84,6 +89,7 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
             <button key={n.id} className="link" onClick={() => show(n.id)}>{t(open ? "decision.seeWhyOrRun" : "decision.seeWhy")}{merge!.output.missing.length > 1 ? ` (${tr(n.label)})` : ""}</button>
           ))}</p>
         )}
+        {unchecked && <p className="warning">{t("verify.failed")} <button className="link" onClick={() => show(verify.id)}>{t(open ? "decision.seeWhyOrRun" : "decision.seeWhy")}</button></p>}
         {merge?.output?.again && run.status === "running" && <p className="soft">{t("decision.runningAgain", { steps: steps(run.flow.nodes.filter((n) => merge.output.again.includes(n.id)).map((n) => n.label)) })}</p>}
         {threads.length > 0 && <h2>{t("thread.title")}</h2>}
         {threads.length > 0 && (
@@ -92,7 +98,7 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
           </ul>
         )}
         {follow && <h2>{t("thread.newProblems")}</h2>}
-        {!findings.length && <p className="soft">{merge?.output?.missing?.length ? t("decision.nothingPartial") : t("decision.nothing")}</p>}
+        {!findings.length && <p className="soft">{merge?.output?.missing?.length ? t("decision.nothingPartial") : out.length ? t("verify.allOut") : t("decision.nothing")}</p>}
         <ul className="findings">
           {findings.map((f) => (
             <li key={f.id}>
@@ -102,6 +108,15 @@ export function Decision({ detail, engines, autopilot, act, show }: { detail: Ru
             </li>
           ))}
         </ul>
+        {out.length > 0 && (
+          <details className="ruled-out-list">
+            <summary>{t("verify.title", { count: out.length })}</summary>
+            <p className="soft small">{t("verify.about")}</p>
+            <ul className="findings">
+              {out.map((f) => <li key={f.id}><RuledOutView f={f} restore={open && !editing ? () => void act(() => client.run.restore.mutate({ id: run.id, finding: f.id })) : undefined} /></li>)}
+            </ul>
+          </details>
+        )}
       </section>
       <div className="side">
         {open ? (

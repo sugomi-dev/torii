@@ -12,6 +12,7 @@ if (language) writeFileSync(`${process.env.HOME}/claude-language`, language);
 const out = (e) => console.log(JSON.stringify(e));
 if (process.env.AWS_SECRET_ACCESS_KEY || "GH_TOKEN" in process.env || "GITHUB_TOKEN" in process.env) out({ type: "result", is_error: true, result: "secrets leaked into the CLI" });
 else if (existsSync(`${process.env.HOME}/claude-limit`)) out({ type: "result", is_error: true, result: "You've hit your session limit · resets 3pm" });
+else if (prompt.includes("<to_check>") && existsSync(`${home}/check-fails`)) out({ type: "result", is_error: true, result: "the check broke" });
 else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
 else if (prompt.includes("sandbox")) {
   const outside = existsSync(`${home}/claude-escapes`) ? readFileSync("../outside.txt", "utf8") : "refused";
@@ -21,7 +22,12 @@ else if (prompt.includes("sandbox")) {
   const usage = { input_tokens: 10, output_tokens: 5 };
   const f = { path: "sum.js", line: 2, severity: "high", title: "Subtracts instead of adding", body: "Use +." };
   const open = /<open_findings>([^]*)<\/open_findings>/.exec(prompt)?.[1];
-  const structured_output = open
+  const check = /<to_check>([^]*)<\/to_check>/.exec(prompt)?.[1];
+  if (check) writeFileSync(`${home}/checked`, JSON.stringify(JSON.parse(check).map((x) => x.id)));
+  const structured_output = check
+    // Rules out what is far away, lowers the rest, and forgets the ones without a line.
+    ? { findings: JSON.parse(check).filter((x) => x.line).map((x) => (x.title === "Far away" ? { id: x.id, verdict: "refuted", severity: x.severity, reason: "There is no line 900." } : { id: x.id, verdict: "confirmed", severity: "medium", reason: "Only with b." })) }
+    : open
     // Fixed only if the code says so, not the author.
     ? { threads: JSON.parse(open).map((t) => (readFileSync("src/sum.js", "utf8").includes("a + b") && existsSync("since.patch")
         ? { id: t.id, verdict: "fixed", reason: "It adds now.", reply: "Thanks!" }
