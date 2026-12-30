@@ -31,7 +31,7 @@ dependencies, licenses, and the rules of the [architecture](docs/architecture.md
 In Claude Code, the same rules refuse a write that breaks them.
 
 **Releasing.** [release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog. Merging it tags
-the version and publishes `@sugomi-dev/torii` on npm.
+the version and publishes `@sugomi-js/torii` on npm.
 
 **The site.** `site/` is [torii.sugomi.dev](https://torii.sugomi.dev): plain HTML, one page for each language, served by Caddy. A push to `main` that changes it deploys it.
 To see it, `docker build -t torii-site site && docker run --rm -p 4173:80 torii-site`.

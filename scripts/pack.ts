@@ -23,7 +23,7 @@ chmodSync(join(out, "app/torii.js"), 0o755);
 cpSync(join(root, "apps/server/migrations"), join(out, "app/migrations"), { recursive: true });
 for (const file of ["README.md", "LICENSE", "CHANGELOG.md"]) cpSync(join(root, file), join(out, file));
 writeFileSync(join(out, "package.json"), `${JSON.stringify({
-  name: "@sugomi-dev/torii", version: main.version, description: main.description, license: main.license, type: "module",
+  name: "@sugomi-js/torii", version: main.version, description: main.description, license: main.license, type: "module",
   homepage: "https://torii.sugomi.dev", repository: { type: "git", url: "git+https://github.com/sugomi-dev/torii.git" }, bugs: "https://github.com/sugomi-dev/torii/issues",
   keywords: ["code-review", "pull-requests", "github", "claude-code", "codex"],
   bin: { torii: "app/torii.js" }, files: ["app", "CHANGELOG.md"], os: ["linux", "darwin"], engines: main.engines, dependencies: fromNpm, publishConfig: { access: "public" },

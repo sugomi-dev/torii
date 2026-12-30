@@ -26,7 +26,7 @@ You need [Node.js](https://nodejs.org) 24 or newer, on Linux, macOS or WSL, and:
 - [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli), signed in. One is enough.
 
 ```sh
-npm install -g @sugomi-dev/torii
+npm install -g @sugomi-js/torii
 torii
 ```
 
