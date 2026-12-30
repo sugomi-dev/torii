@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Pull } from "@torii/shared";
@@ -26,6 +26,13 @@ export class Workspaces {
   /** What the reviewers of a run may read. */
   view(runId: string) { return join(this.dir(runId), "view"); }
   async remove(runId: string) { await rm(this.dir(runId), { recursive: true, force: true }); }
+  /** Removes the folders of every other review: one that is not open anymore, or that is not in the database. */
+  async keepOnly(runIds: string[]) {
+    // Only the names Torii gives.
+    const own = /^(test-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    const left = (await readdir(this.#root)).filter((name) => own.test(name) && !runIds.includes(name));
+    await Promise.all(left.map((name) => this.remove(name)));
+  }
   async diff(runId: string): Promise<ParsedDiff> { return parseDiff(await readFile(join(this.dir(runId), "raw.diff"), "utf8")); }
 
   async checkout(runId: string, pull: Pull, mergeBase: string, webUrl: string, token: string, signal: AbortSignal, since: string | null = null) {

@@ -43,7 +43,7 @@ The tests tell you if a text is missing.
 | | |
 |---|---|
 | `apps/web` | The panel: Vite, React, React Flow |
-| `apps/server` | The `torii` command: the API of the panel, GitHub, the programs it starts, and the executor that walks the graph. Node, Hono, tRPC, PGlite |
+| `apps/server` | The `torii` command: the API of the panel, GitHub, the programs it starts, and the executor that walks the graph. Node, Hono, tRPC, SQLite |
 | `packages/shared` | Types used by both |
 | `scripts` | What builds the npm package |
 | `site` | The page of the product, apart from the rest |

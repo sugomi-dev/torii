@@ -1,6 +1,6 @@
 import type { ChatMessage, Finding, Flow, FollowUp, LogLine, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Db } from "../platform/database.ts";
+import { type Db, isTaken } from "../platform/database.ts";
 import type { LogRepository, MessageRepository, Overview, RunRepository } from "./repository.ts";
 import { logs, messages, nodeStates, runs } from "./schema.ts";
 
@@ -16,14 +16,17 @@ export class DrizzleRunRepository implements RunRepository {
   #at(id: string) { return eq(runs.id, id); }
   #ofPull(repo: string, number: number) { return and(eq(runs.repo, repo), eq(runs.number, number)); }
 
-  create(id: string, pull: Pull, flow: Flow, follow: FollowUp | null = null) {
-    return this.#db.transaction(async (tx) => {
-      const made = await tx.insert(runs).values({ id, repo: pull.repo, number: pull.number, pull, flow, follow, status: "running" })
-        .onConflictDoNothing().returning({ id: runs.id });
-      if (!made.length) return false;
-      await tx.insert(nodeStates).values(flow.nodes.map((n) => ({ runId: id, nodeId: n.id, status: "pending" as const })));
+  async create(id: string, pull: Pull, flow: Flow, follow: FollowUp | null = null) {
+    try {
+      await this.#db.batch([
+        this.#db.insert(runs).values({ id, repo: pull.repo, number: pull.number, pull, flow, follow, status: "running" }),
+        this.#db.insert(nodeStates).values(flow.nodes.map((n) => ({ runId: id, nodeId: n.id, status: "pending" as const }))),
+      ]);
       return true;
-    });
+    } catch (e) {
+      if (isTaken(e)) return false;
+      throw e;
+    }
   }
   async get(id: string) {
     const [run] = await this.#db.select().from(runs).where(this.#at(id));
@@ -40,22 +43,23 @@ export class DrizzleRunRepository implements RunRepository {
     return this.#db.select({ id: runs.id, status: runs.status }).from(runs).where(this.#ofPull(repo, number)).orderBy(asc(runs.createdAt));
   }
   async known(repo: string, number: number) {
-    const finding = sql`jsonb_array_elements(${nodeStates.output}->'findings')`;
-    const found = this.#db.select({ finding: sql<Finding>`${finding}`.as("finding") }).from(nodeStates).innerJoin(runs, eq(runs.id, nodeStates.runId))
-      .where(and(this.#ofPull(repo, number), eq(runs.status, "done"), inArray(nodeStates.nodeId, ["merge", "approval"]))).as("found");
-    return this.#db.selectDistinct({
-      path: sql<string>`${found.finding}->>'path'`, line: sql<number | null>`(${found.finding}->>'line')::integer`, title: sql<string>`${found.finding}->>'title'`,
-    }).from(found).limit(200);
+    const rows = await this.#db.select({ findings: sql<string | null>`json_extract(${nodeStates.output}, '$.findings')` }).from(nodeStates).innerJoin(runs, eq(runs.id, nodeStates.runId))
+      .where(and(this.#ofPull(repo, number), eq(runs.status, "done"), inArray(nodeStates.nodeId, ["merge", "approval"])));
+    const found = new Map<string, Pick<Finding, "path" | "line" | "title">>();
+    for (const { findings } of rows) for (const { path, line, title } of JSON.parse(findings ?? "[]") as Finding[]) found.set(JSON.stringify([path, line, title]), { path, line, title });
+    return [...found.values()].slice(0, 200);
   }
   async overview(ids: string[]) {
     const decision = sql`FILTER (WHERE ${nodeStates.nodeId} = 'approval')`;
     const rows = await this.#db.select({
       id: nodeStates.runId,
-      statuses: sql<Record<string, NodeStatus>>`jsonb_object_agg(${nodeStates.nodeId}, ${nodeStates.status})`,
-      severities: sql<string | null>`max(jsonb_path_query_array(${nodeStates.output}, '$.findings[*].severity')::text) ${decision}`,
-      threads: sql<number | null>`max(jsonb_array_length(${nodeStates.output}->'threads')) ${decision}`,
+      statuses: sql<string>`json_group_object(${nodeStates.nodeId}, ${nodeStates.status})`,
+      severities: sql<string | null>`max((SELECT json_group_array(json_extract(value, '$.severity')) FROM json_each(${nodeStates.output}, '$.findings'))) ${decision}`,
+      threads: sql<number | null>`max(json_array_length(${nodeStates.output}, '$.threads')) ${decision}`,
     }).from(nodeStates).where(inArray(nodeStates.runId, ids)).groupBy(nodeStates.runId);
-    return new Map(rows.map((r): [string, Overview] => [r.id, { statuses: r.statuses, severities: JSON.parse(r.severities ?? "[]") as Severity[], threads: r.threads ?? 0 }]));
+    return new Map(rows.map((r): [string, Overview] => [r.id, {
+      statuses: JSON.parse(r.statuses) as Record<string, NodeStatus>, severities: JSON.parse(r.severities ?? "[]") as Severity[], threads: r.threads ?? 0,
+    }]));
   }
 
   async nodes(id: string) {

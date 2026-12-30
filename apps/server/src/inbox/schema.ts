@@ -1,7 +1,7 @@
-import { integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { integer, sqliteTable, primaryKey, text } from "drizzle-orm/sqlite-core";
 import { foreignText } from "../platform/columns.ts";
 
-export const pulls = pgTable("pulls", {
+export const pulls = sqliteTable("pulls", {
   repo: text().notNull(),
   number: integer().notNull(),
   title: foreignText().notNull(),
