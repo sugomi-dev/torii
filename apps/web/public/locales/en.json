@@ -377,6 +377,11 @@
     "example": "Migrations are reviewed by another team: don't report them.",
     "link": "What Torii knows about this repository",
     "step": "Torii read the main code of the repository, without this pull request, to know how the project works. It does this in the first review, and again after a month.",
-    "seeOrFix": "See or correct the notes"
+    "seeOrFix": "See or correct the notes",
+    "debate": "Discuss",
+    "closeDebate": "Close discussion",
+    "debateHint": "Ask where this comes from, or say what is wrong. The AI checks the main code, and changes the note when you correct it.",
+    "debateExample": "Is that still true? We moved the errors to another file",
+    "changedTo": "The note now says:"
   }
 }

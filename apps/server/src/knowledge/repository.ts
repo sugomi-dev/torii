@@ -1,4 +1,4 @@
-import type { Note } from "@torii/shared";
+import type { Note, NoteMessage, NoteSource } from "@torii/shared";
 import type { Lessons } from "./rules.ts";
 
 /** The review something was learned in. */
@@ -23,4 +23,15 @@ export interface KnowledgeRepository {
   add(repo: string, text: string): Promise<void>;
   edit(id: number, text: string): Promise<void>;
   remove(id: number): Promise<void>;
+
+  /** Null when it is gone. */
+  note(id: number): Promise<{ repo: string; note: Note } | null>;
+  /** False when the note no longer says `before`. */
+  replace(id: number, before: string, after: string, source: NoteSource): Promise<boolean>;
+  /** Oldest first. */
+  talk(noteId: number): Promise<NoteMessage[]>;
+  say(noteId: number, message: Pick<NoteMessage, "role" | "engine" | "text" | "status">): Promise<number>;
+  settle(messageId: number, message: Partial<Pick<NoteMessage, "engine" | "text" | "status" | "change">>): Promise<void>;
+  /** Ends the answers that were still being written. */
+  failTalks(text: string): Promise<void>;
 }

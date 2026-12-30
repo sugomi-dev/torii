@@ -153,11 +153,11 @@
         "apps/server/src/follows",
         "apps/server/src/follows/schema.ts"
       ],
+      "apps/server/src/knowledge",
       [
         "apps/server/src/flows",
         "apps/server/src/engines",
-        "apps/server/src/github",
-        "apps/server/src/knowledge"
+        "apps/server/src/github"
       ],
       "apps/server/src/tools",
       "apps/server/src/settings",
@@ -183,7 +183,8 @@
           "apps/server/src/reviews/diff.ts",
           "apps/server/src/follows/rules.ts",
           "apps/server/src/flows/steps.ts",
-          "apps/server/src/knowledge/rules.ts"
+          "apps/server/src/knowledge/rules.ts",
+          "apps/server/src/knowledge/prompts.ts"
         ],
         "only": [
           "apps/server/src/platform/refused.ts",

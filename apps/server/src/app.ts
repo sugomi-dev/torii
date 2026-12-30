@@ -62,6 +62,7 @@ export async function createApp(config: Config) {
   });
   app.use("/*", serveStatic({ root: config.panelDir }));
 
+  await torii.talks.resume();
   await torii.executor.resume();
   return { app, torii, link, close };
 }

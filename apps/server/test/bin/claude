@@ -25,6 +25,10 @@ else if (prompt.includes("<to_study>")) {
   out({ type: "result", is_error: false, structured_output: { changes: [
     { action: "add", id: null, text: "Far away lines\n don't matter." }, { action: "add", id: null, text: "old habit" },
     ...notes.map((n) => ({ action: "update", id: n.id, text: `${n.text} (changed)` })).filter((c) => !c.text.startsWith("sum"))] } });
+} else if (prompt.includes("<discussion>")) {
+  const last = JSON.parse(/<discussion>([^]*)<\/discussion>/.exec(prompt)[1]).at(-1).text;
+  if (last === "WAIT") { writeFileSync(`${home}/talking`, ""); setInterval(() => {}, 1000); }
+  else out({ type: "result", is_error: false, structured_output: { reply: `main has the fix: ${readFileSync("src/sum.js", "utf8").includes("// fixed")}`, note: /^Say: (.*)/.exec(last)?.[1] ?? null } });
 } else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
 else if (prompt.includes("sandbox")) {
   const outside = existsSync(`${home}/claude-escapes`) ? readFileSync("../outside.txt", "utf8") : "refused";
