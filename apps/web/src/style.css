@@ -77,7 +77,7 @@ details > p { margin-top: 6px; }
 .decision > section { display: grid; gap: 12px; }
 .findings li { display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 12px; padding-block: 14px; border-top: 1px solid var(--line); }
 .findings input { margin-top: 5px; }
-.finding { display: grid; gap: 4px; }
+.finding { display: grid; gap: 4px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .finding > p, .message > p { white-space: pre-wrap; }
 .verdict.fixed, .verdict.not_a_problem { color: var(--lime); } .verdict.accepted { color: var(--amber); } .verdict.open { color: var(--red); } .verdict.unchecked { color: var(--muted); }
 .verdict { white-space: nowrap; }
@@ -86,6 +86,14 @@ details > p { margin-top: 6px; }
 .answer > p, .finding > details > p { white-space: pre-wrap; max-width: 75ch; }
 .thread-edit textarea { field-sizing: content; max-height: 320px; }
 .thread-edit { display: grid; gap: 6px; margin-top: 6px; }
+.snippet { display: grid; gap: 4px; min-width: 0; justify-items: start; margin-block: 4px; }
+.snippet-lines { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font: 12.5px/1.6 "JetBrains Mono", ui-monospace, monospace; }
+.snippet-lines > div { width: max-content; min-width: 100%; padding-block: 6px; }
+.snippet-lines > div > div { display: grid; grid-template-columns: 5ch 1ch 1fr; gap: 1ch; padding-inline: 8px 12px; border-left: 3px solid transparent; white-space: pre; tab-size: 4; }
+.snippet .number { color: var(--muted); text-align: right; user-select: none; } .snippet .sign { user-select: none; }
+.snippet .added { background: color-mix(in srgb, var(--lime) 12%, transparent); } .snippet .added .sign { color: var(--lime); }
+.snippet .removed { background: color-mix(in srgb, var(--red) 14%, transparent); } .snippet .removed .sign { color: var(--red); }
+.snippet .here { border-left-color: var(--amber); } .snippet .here .number { color: var(--amber); }
 .ruled-out { display: grid; gap: 8px; grid-column: 1 / -1; } .ruled-out > p { max-width: 75ch; white-space: pre-wrap; } .ruled-out .finding { opacity: .75; }
 .ruled-out-list { margin-top: 16px; }
 .finding-head { display: flex; gap: 10px; align-items: baseline; }
