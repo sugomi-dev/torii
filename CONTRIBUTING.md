@@ -9,7 +9,7 @@ Bugs and ideas are welcome as issues. For anything bigger than a fix, open one b
 
 Titles of commits and pull requests follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep the undone findings`.
 
-If whoever uses Torii will notice the change, add a line to an **Unreleased** section at the top of the [changelog](CHANGELOG.md).
+The title of the pull request becomes a line of the [changelog](CHANGELOG.md) when it is a `feat` or a `fix`, so write it for whoever uses Torii. Don't edit that file or the version by hand.
 
 Security problems go through [another way](SECURITY.md). What you send is under the [MIT license](LICENSE).
 
@@ -30,7 +30,11 @@ installed Torii: stop that one first, or set `TORII_PORT`.
 dependencies, licenses, and the rules of the [architecture](docs/architecture.md).
 In Claude Code, the same rules refuse a write that breaks them.
 
-**Releasing.** Change the version in `package.json` and the changelog, run `pnpm build`, try it with `npm install -g ./dist`, and then `npm publish ./dist`.
+**Releasing.** [release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog. Merging it tags
+the version and publishes `@sugomi-dev/torii` on npm.
+
+**The site.** `site/` is [torii.sugomi.dev](https://torii.sugomi.dev): plain HTML, one page for each language, served by Caddy. A push to `main` that changes it deploys it.
+To see it, `docker build -t torii-site site && docker run --rm -p 4173:80 torii-site`.
 
 **Translating the panel.** The texts are in `apps/web/public/locales`, served as static files: one file for the panel, and one for what
 the server says. Copy the ones of an existing language, translate, and list them in `apps/web/src/i18n.ts`.
@@ -42,3 +46,4 @@ The tests tell you if a text is missing.
 | `apps/server` | The `torii` command: the API of the panel, GitHub, the programs it starts, and the executor that walks the graph. Node, Hono, tRPC, PGlite |
 | `packages/shared` | Types used by both |
 | `scripts` | What builds the npm package |
+| `site` | The page of the product, apart from the rest |
