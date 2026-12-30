@@ -3,6 +3,26 @@
 What changes for whoever uses Torii. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
 minor version can ask something of you when you update, and this page says what.
 
+## [0.4.0](https://github.com/sugomi-dev/torii/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* nothing is moved from 0.3: the reviews on the panel, the settings and the flow start again. What was published is on GitHub. The old database folder in Torii's data folder can be deleted
+
+### Features
+
+* discuss a note about a repository with an AI, which adjusts it ([#14](https://github.com/sugomi-dev/torii/issues/14)) ([e1858ec](https://github.com/sugomi-dev/torii/commit/e1858ec9284cc9da01567efd3a2f06a6723a0066))
+* each finding shows its code ([#17](https://github.com/sugomi-dev/torii/issues/17)) ([8e61cf1](https://github.com/sugomi-dev/torii/commit/8e61cf14e6d8f3ae8270f02577439a8a7531e0fd))
+* keep everything in one SQLite file ([#11](https://github.com/sugomi-dev/torii/issues/11)) ([8f53fb0](https://github.com/sugomi-dev/torii/commit/8f53fb01cfe826ab1046326691ded283b4f2c4c5))
+* torii stays on in the background, and torii doctor says what is wrong ([#15](https://github.com/sugomi-dev/torii/issues/15)) ([47b1eb1](https://github.com/sugomi-dev/torii/commit/47b1eb18ae6f3e4e68f9c3e5862b0f082a131683))
+* Torii studies each repository, and learns from what you decide ([#13](https://github.com/sugomi-dev/torii/issues/13)) ([aaf240a](https://github.com/sugomi-dev/torii/commit/aaf240aa5fa4c889deb84f4f955256871242bdf0))
+
+
+### Bug Fixes
+
+* the browser always shows the panel of the version that is running ([#16](https://github.com/sugomi-dev/torii/issues/16)) ([fe5d09c](https://github.com/sugomi-dev/torii/commit/fe5d09c42ebbabcf3b51727c8115494c107c50b9))
+
 ## [0.3.0](https://github.com/sugomi-dev/torii/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 
