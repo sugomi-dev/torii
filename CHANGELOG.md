@@ -3,6 +3,13 @@
 What changes for whoever uses Torii. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
 minor version can ask something of you when you update, and this page says what.
 
+## [0.7.0](https://github.com/sugomi-dev/torii/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### Features
+
+* your own open pull requests can start from the list ([#27](https://github.com/sugomi-dev/torii/issues/27)) ([c623192](https://github.com/sugomi-dev/torii/commit/c6231920f03fe1baf3ee71a1d650e8179ad35ac9))
+
 ## [0.6.0](https://github.com/sugomi-dev/torii/compare/v0.5.0...v0.6.0) (2026-12-30)
 
 
