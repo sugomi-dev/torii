@@ -137,3 +137,10 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .start ol { display: grid; gap: 22px; width: 100%; }
 .start li p { margin-bottom: 8px; }
 @media (max-width: 1000px) { .start { grid-template-columns: minmax(0, 1fr); } }
+.command-box { display: inline-flex; max-width: 100%; }
+.command-box .command { border-radius: 8px 0 0 8px; }
+/* As wide as its longest text, so nothing moves when it changes. */
+.copy { flex: none; min-width: 6.2em; padding: 0 14px; border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; background: var(--raised); color: var(--lime); font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
+.copy:hover { background: var(--line); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 700px) { .command { padding-inline: 12px; font-size: 14px; } .copy { min-width: 5.6em; padding-inline: 8px; } }
