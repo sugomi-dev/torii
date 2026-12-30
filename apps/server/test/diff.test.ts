@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseDiff } from "../src/reviews/diff.ts";
 import { mergeFindings, normalize, toReview } from "../src/reviews/findings.ts";
-import { open, seal } from "../src/platform/secrets.ts";
 
 const DIFF = `diff --git a/q.sql b/q.sql
 --- a/q.sql
@@ -37,8 +36,3 @@ test("the same line from two reviewers becomes one finding, the worst severity f
   assert.match(review.body, /^`q\.sql` \*\*A\*\*/);
 });
 
-test("sealed values open only with the same key", () => {
-  const sealed = seal("k".repeat(32), "token");
-  assert.equal(open("k".repeat(32), sealed), "token");
-  assert.throws(() => open("x".repeat(32), sealed));
-});

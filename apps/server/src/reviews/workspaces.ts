@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmodSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -14,14 +14,17 @@ const exec = promisify(execFile);
  */
 export class Workspaces {
   #root: string;
-  constructor(root: string) {
+  #git: () => Promise<string>;
+  /** `git`: where the program is. */
+  constructor(root: string, git: () => Promise<string>) {
     this.#root = resolve(root);
-    mkdirSync(this.#root, { recursive: true });
-    // The reviewers of every user see this folder. Nobody can list it, and the id of a run can't be guessed.
-    chmodSync(this.#root, 0o711);
+    this.#git = git;
+    mkdirSync(this.#root, { recursive: true, mode: 0o700 });
   }
 
   dir(runId: string) { return join(this.#root, runId); }
+  /** What the reviewers of a run may read. */
+  view(runId: string) { return join(this.dir(runId), "view"); }
   async remove(runId: string) { await rm(this.dir(runId), { recursive: true, force: true }); }
   async diff(runId: string): Promise<ParsedDiff> { return parseDiff(await readFile(join(this.dir(runId), "raw.diff"), "utf8")); }
 
@@ -38,8 +41,9 @@ export class Workspaces {
       GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
     };
     // Symlinks become plain files: a PR must not be able to point a reviewer outside its folder.
+    const program = await this.#git();
     const git = (...args: string[]) =>
-      exec("git", ["-c", "core.symlinks=false", "-c", "core.quotePath=false", "-c", "gc.auto=0", `--git-dir=${join(dir, "git")}`, ...args],
+      exec(program, ["-c", "core.symlinks=false", "-c", "core.quotePath=false", "-c", "gc.auto=0", `--git-dir=${join(dir, "git")}`, ...args],
         { env, signal, maxBuffer: 256 * 1024 * 1024, timeout: 10 * 60_000 });
 
     await git("init", "-q");

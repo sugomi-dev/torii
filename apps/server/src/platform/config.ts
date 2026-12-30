@@ -1,60 +1,47 @@
-import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
+/** Installed, everything is next to this file. In the repository, it is where each part builds it. */
+const installed = existsSync(join(import.meta.dirname, "panel"));
 const root = join(import.meta.dirname, "../../../..");
 
-/** NAME, or the content of the file in NAME_FILE, which is how Docker passes secrets. */
-function required(name: string): string {
-  const file = process.env[`${name}_FILE`];
-  const value = file ? readFileSync(file, "utf8").trim() : process.env[name];
-  if (!value) throw new Error(`Missing environment variable ${name}. See .env.example.`);
-  return value;
+function defaultDataDir() {
+  if (process.platform === "darwin") return join(homedir(), "Library/Application Support/torii");
+  return join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "torii");
 }
 
-/** Both or none: an email server refuses a sender it doesn't know. */
-function mail() {
-  const { SMTP_URL: url, MAIL_FROM: from } = process.env;
-  if (!url && !from) return null;
-  if (!url || !from) throw new Error("SMTP_URL and MAIL_FROM go together. See .env.example.");
-  return { url, from };
+/** What proves that who asks can read the user's files. Made once, and readable only by the user. */
+function ownKey(dataDir: string): string {
+  const file = join(dataDir, "key");
+  try { writeFileSync(file, randomBytes(32).toString("base64url"), { flag: "wx", mode: 0o600 }); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
+  return readFileSync(file, "utf8").trim();
 }
 
 export function loadConfig() {
-  const secretKey = required("SECRET_KEY");
-  if (secretKey.length < 32) throw new Error("SECRET_KEY must have at least 32 characters.");
+  const dataDir = process.env.TORII_DATA_DIR || defaultDataDir();
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  const port = Number(process.env.TORII_PORT || 4117);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error("TORII_PORT must be a port number.");
   return {
-    port: Number(process.env.PORT ?? 3000),
-    publicUrl: new URL(required("PUBLIC_URL")).origin,
-    ownerLogin: required("OWNER_LOGIN"),
-    secretKey,
-    databaseUrl: required("DATABASE_URL"),
-    workspacesDir: process.env.WORKSPACES_DIR ?? join(root, "data/workspaces"),
-    // serveStatic wants a path relative to where the process started.
-    webDir: relative(process.cwd(), join(root, "apps/web/dist")),
-    github: {
-      webUrl: process.env.GITHUB_WEB_URL ?? "https://github.com",
-      apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
-      /** "Torii by Sugomi" unless told otherwise. Both values are public. */
-      app: { slug: process.env.GITHUB_APP_SLUG || "torii-by-sugomi", clientId: process.env.GITHUB_APP_CLIENT_ID || "Iv23liZU9WXKUl4B1ynd" },
-    },
-    openaiUrl: process.env.OPENAI_API_URL ?? "https://api.openai.com",
-    openaiAuthUrl: process.env.OPENAI_AUTH_URL ?? "https://auth.openai.com",
-    anthropicUrl: process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com",
-    geminiUrl: process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com",
-    runners: {
-      claude: process.env.CLAUDE_RUNNER_URL ?? "http://127.0.0.1:4000",
-      codex: process.env.CODEX_RUNNER_URL ?? "http://127.0.0.1:4000",
-      gemini: process.env.GEMINI_RUNNER_URL ?? "http://127.0.0.1:4000",
-    },
-    runnerToken: required("RUNNER_TOKEN"),
-    pollSeconds: Math.max(15, Number(process.env.POLL_SECONDS ?? 60)),
+    port,
+    /**
+     * Any name that ends in .localhost is this computer. With one of its own, the browser doesn't send the cookie of Torii to
+     * whatever else is running on localhost.
+     */
+    url: process.env.TORII_PANEL_URL || `http://torii.localhost:${port}`,
+    key: ownKey(dataDir),
+    dataDir,
+    workspacesDir: join(dataDir, "workspaces"),
+    migrationsDir: installed ? join(import.meta.dirname, "migrations") : join(root, "apps/server/migrations"),
+    panelDir: installed ? join(import.meta.dirname, "panel") : join(root, "apps/web/dist"),
+    github: { webUrl: "https://github.com", apiUrl: "https://api.github.com" },
+    pollSeconds: 60,
     /** How long a followed pull request has to be quiet before another round. */
-    followQuietMs: Math.max(0, Number(process.env.FOLLOW_UP_MINUTES ?? 5)) * 60_000,
-    includeTeams: process.env.INCLUDE_TEAM_REQUESTS === "true",
-    maxReviews: Math.max(1, Number(process.env.MAX_CONCURRENT_REVIEWS ?? 2)),
-    language: process.env.REVIEW_LANGUAGE || null,
-    /** Null: no notices by email. */
-    mail: mail(),
+    followQuietMs: 5 * 60_000,
+    maxReviews: 2,
+    reviewTimeoutMs: 20 * 60_000,
   };
 }
 

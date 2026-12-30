@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torii: PRs lidas antes de chegarem em você</title>
+<meta name="description" content="Quando alguém pede a sua review, o Claude Code ou o Codex leem o código primeiro. Roda no seu computador, com as contas que você já tem.">
+<link rel="canonical" href="https://torii.sugomi.dev/pt-br/">
+<link rel="alternate" hreflang="pt-BR" href="https://torii.sugomi.dev/pt-br/">
+<link rel="alternate" hreflang="en" href="https://torii.sugomi.dev/">
+<link rel="alternate" hreflang="x-default" href="https://torii.sugomi.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://torii.sugomi.dev/pt-br/">
+<meta property="og:title" content="Torii">
+<meta property="og:description" content="Quando alguém pede a sua review, o Claude Code ou o Codex leem o código primeiro. Roda no seu computador, com as contas que você já tem.">
+<meta property="og:image" content="https://torii.sugomi.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f110e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237ae01e' d='M2 5q14 4 28 0v5H2zM5 14h22v4H5zM8 10h4v19H8zM20 10h4v19h-4z'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/jetbrains-mono-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<div class="bar wrap">
+  <a class="logo" href="/pt-br/" aria-label="Torii, início"><svg viewBox="0 0 32 27" aria-hidden="true"><path d="M2 1q14 4 28 0v5H2zM5 10h22v4H5zM8 6h4v21H8zM20 6h4v21h-4z"/></svg>torii</a>
+  <div class="row"><a class="how-link" href="#how">Como funciona</a><a href="/" lang="en" hreflang="en">English</a><a href="https://github.com/sugomi-dev/torii">GitHub</a></div>
+</div>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>PRs lidas antes de chegarem em você</h1>
+      <p class="lead">Quando alguém pede a sua review, o Claude Code ou o Codex leem o código primeiro. Você discute o que eles acharam, fica com o que importa e publica no seu nome.</p>
+      <p class="lead under">Ele roda no seu computador, com o <code>gh</code>, o <code>claude</code> e o <code>codex</code> que você já usa.</p>
+      <p class="go"><code class="command">npm install -g @sugomi-dev/torii</code></p>
+      <p class="go"><a class="slanted" href="#install">Instalar</a><a href="#how">Ver como funciona</a></p>
+    </div>
+    <svg class="gate" viewBox="0 0 32 27" aria-hidden="true"><path d="M2 1q14 4 28 0v5H2zM5 10h22v4H5zM8 6h4v21H8zM20 6h4v21h-4z"/></svg>
+  </div>
+  <div class="wrap">
+    <figure class="demo">
+      <div class="demo-window">
+        <p class="demo-title"><strong>Tentar de novo os pagamentos que falharam</strong> <span class="soft">acme/shop#218</span></p>
+        <ol class="demo-flow">
+          <li class="done"><strong>Baixar código</strong><span><i class="dot done"></i>Concluído</span><span class="soft">6 arquivos</span></li>
+          <li class="done top"><strong>Bugs</strong><span><i class="dot done"></i>Concluído</span><span class="soft">Claude Code, 1 ponto</span></li>
+          <li class="done bottom"><strong>Segurança</strong><span><i class="dot done"></i>Concluído</span><span class="soft">Codex, 0 pontos</span></li>
+          <li class="done"><strong>Juntar</strong><span><i class="dot done"></i>Concluído</span><span class="soft">1 ponto</span></li>
+          <li class="waiting"><strong>Sua decisão</strong><span><i class="dot waiting"></i>Esperando você</span><span class="soft">&nbsp;</span></li>
+          <li class="pending"><strong>Publicar</strong><span><i class="dot pending"></i>Não começou</span><span class="soft">GitHub</span></li>
+        </ol>
+        <div class="demo-finding">
+          <p><span class="severity">alta</span> <strong>Uma nova tentativa pode cobrar o cliente duas vezes</strong></p>
+          <p><code class="soft">payments/retry.ts:42</code></p>
+          <p>O tempo pode esgotar depois que a cobrança passou. Mande a mesma chave de idempotência em todas as tentativas.</p>
+        </div>
+      </div>
+      <figcaption>Uma review de exemplo, esperando a decisão.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="how" class="band paper"><div class="wrap">
+  <h2>Do pedido até a aprovação</h2>
+  <ol class="path">
+    <li><h3>Ele percebe o pedido</h3><p>O Torii pergunta ao GitHub a cada minuto. Não tem nada para instalar na sua organização, e você não precisa ser admin do repositório.</p></li>
+    <li><h3>As IAs leem o código</h3><p>Cada etapa procura uma coisa, como bugs ou segurança, e você escolhe qual IA faz. Quando uma atinge o limite de uso, outra assume.</p></li>
+    <li><h3>Você decide</h3><p>Mantenha um ponto, mude o texto ou descarte. Na primeira review, nada chega ao GitHub até você publicar.</p></li>
+    <li><h3>Ele acompanha</h3><p>Quando o autor responde ou envia código, cada ponto aberto é conferido de novo: corrigido, não é problema, aceito ou ainda aberto.</p></li>
+  </ol>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Veja uma de verdade</h2>
+  <p class="lead under">O que as IAs dizem aqui é real. Vem da review de um pull request de teste, feita durante a construção do Torii e reproduzida sem as esperas.</p>
+  <video class="film" controls muted playsinline preload="none" poster="/video/review.pt-BR.jpg" src="/video/review.pt-BR.webm" aria-label="Gravação de uma review no Torii"></video>
+</div></section>
+
+<section class="band split-line"><div class="wrap talk">
+  <div>
+    <h2>Discorde dele</h2>
+    <p class="lead">Diga à IA por que um ponto está errado, ou peça outro idioma ou um tom mais leve. A lista muda enquanto vocês conversam, e toda mudança pode ser desfeita.</p>
+    <p class="soft">Essa lista final é o que vai ser publicado, como comentário, pedido de alterações ou aprovação.</p>
+  </div>
+  <div class="chat">
+    <p class="message user">O provedor já cuida disso por 24 horas. Ainda é um problema?</p>
+    <p class="message">Sim, mas menor: o job tenta por até 3 dias. Baixei para média e expliquei esse intervalo.</p>
+    <p class="chat-change"><span class="changed">Gravidade: alta → média</span><span class="soft">Desfazer</span></p>
+  </div>
+</div></section>
+
+<section class="band lime"><div class="wrap">
+  <h2>Do jeito que você revisa</h2>
+  <div class="trio">
+    <div><h3>Seu fluxo</h3><p>Adicione etapas de desempenho, testes ou das suas próprias regras, e escreva o que cada uma procura.</p></div>
+    <div><h3>Seu idioma</h3><p>As reviews seguem o idioma da PR, ou o que você escolher. O painel está em português e inglês.</p></div>
+    <div><h3>Piloto automático, se quiser</h3><p>Decida a primeira review, e o Torii pode responder, fechar o que foi resolvido e aprovar as próximas rodadas no seu nome. Ele só funciona se você ligar.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap trust">
+  <h2>No que ele pode mexer</h2>
+  <div>
+    <dl>
+      <div><dt>No GitHub</dt><dd>Ele usa o login do <code>gh</code>, então enxerga o que você enxerga. Lê código e PRs, e escreve reviews.</dd></div>
+      <div><dt>No seu código</dt><dd>Nada de uma PR é executado. O código vai do seu computador para a IA que você usa, Anthropic ou OpenAI, na sua própria conta.</dd></div>
+      <div><dt>No seu computador</dt><dd>Cada IA só consegue ler a pasta da review dela, e as Configurações testam isso. As IAs nunca recebem o seu acesso ao GitHub.</dd></div>
+      <div><dt>Nos nossos servidores</dt><dd>Não existem. As reviews e as configurações ficam no seu computador, e nós não recebemos nada.</dd></div>
+    </dl>
+    <p class="soft">Uma IA que lê código de estranhos pode ser enganada. <a href="https://github.com/sugomi-dev/torii/blob/main/docs/security.md">Veja como o Torii separa as coisas</a> (em inglês).</p>
+  </div>
+</div></section>
+
+<section id="install" class="band end"><div class="wrap start">
+  <div>
+    <h2>Deixe ele ler a próxima primeiro</h2>
+    <p class="lead">Para Linux, macOS e WSL. Gratuito e <a href="https://github.com/sugomi-dev/torii">open source</a>.</p>
+  </div>
+  <ol>
+    <li><p>Com o Node.js 24 ou mais novo, instale:</p><code class="command">npm install -g @sugomi-dev/torii</code></li>
+    <li><p>Entre no GitHub, se o <a href="https://cli.github.com">gh</a> ainda não estiver conectado, e deixe o <a href="https://code.claude.com/docs/en/setup">Claude Code</a> ou o <a href="https://developers.openai.com/codex/cli">Codex</a> conectado também:</p><code class="command">gh auth login</code></li>
+    <li><p>Abra e cole o link de qualquer pull request:</p><code class="command">torii</code></li>
+  </ol>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span class="soft">Uma ferramenta da <a href="https://sugomi.dev">Sugomi</a></span>
+  <nav class="row" aria-label="Rodapé"><a href="https://github.com/sugomi-dev/torii">Código-fonte</a><a href="https://github.com/sugomi-dev/torii/releases">Versões</a><a href="mailto:contact@sugomi.dev">Contato</a></nav>
+</div></footer>
+</body>
+</html>

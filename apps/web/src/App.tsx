@@ -9,8 +9,6 @@ import { FlowPage } from "./flow/FlowPage.tsx";
 import { Home } from "./inbox/Home.tsx";
 import { RunView } from "./reviews/RunView.tsx";
 import { Settings } from "./settings/Settings.tsx";
-import { Landing } from "./sign-in/Landing.tsx";
-import { SignIn } from "./sign-in/SignIn.tsx";
 
 /** A refused input comes as the validator's list of problems. */
 function messageOf(e: unknown): string {
@@ -36,9 +34,8 @@ export function App() {
     try { location.hash = (await client.run.start.mutate({ repo, number })).id; } catch (e) { setNotice(messageOf(e)); }
   };
 
-  // Anything else in the address is a section of the landing page.
-  if (isSignedOut(error)) return id && /^(signin|settings|flow|[0-9a-f-]{36})$/.test(id) ? <SignIn /> : <Landing />;
-  if (!state) return <main className="empty">{error && !isSignedOut(error) ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
+  if (isSignedOut(error)) return <main className="empty"><Logo /><p>{t("common.closed")}</p><p><code>torii</code></p></main>;
+  if (!state) return <main className="empty">{error ? <p className="error">{tr(error.message)}</p> : <p className="soft">{t("common.loading")}</p>}</main>;
   // One nobody chose is not missing.
   const used = ENGINES.filter((e) => state.engines[e].ready || Object.values(state.flows).some((f) => f.steps.some((s) => s.engine === e)));
   const missing = used.filter((e) => !state.engines[e].ready);
@@ -47,7 +44,7 @@ export function App() {
   const flow = id === "flow";
   const review = id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
   const todo = [
-    state.installations?.length === 0 && t("common.noRepository"),
+    ...(["git", "gh"] as const).map((n) => !state.tools[n].ready && t("common.toolMissing", { name: n })),
     ...limited.map((e) => t("common.outOfUsage", { name: ENGINE_NAME[e], detail: state.engines[e].limited })),
     missing.length > 0 && t("common.cantReview", { count: missing.length, names: new Intl.ListFormat(locale()).format(missing.map((e) => ENGINE_NAME[e])) }),
   ].filter(Boolean).join(" ");

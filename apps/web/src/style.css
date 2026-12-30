@@ -112,7 +112,6 @@ legend { padding: 0; margin-bottom: 4px; }
 .changed { color: var(--lime); }
 .chat form { display: grid; gap: 8px; }
 .chat form .row { justify-content: space-between; }
-.signin { justify-items: start; align-content: center; height: 100dvh; max-width: 460px; margin: auto; }
 
 @media (max-width: 900px) {
   .app { display: block; height: auto; }
@@ -124,16 +123,18 @@ legend { padding: 0; margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none !important; } }
 .code { display: grid; gap: 12px; justify-items: start; }
 .code output { font-size: 28px; letter-spacing: .12em; }
-.permissions { list-style: disc; padding-left: 20px; }
 
 .settings { gap: 0; width: 100%; max-width: 720px; margin-inline: auto; }
 .settings .title { align-items: baseline; margin-bottom: 20px; }
 .settings section, .settings form { display: grid; gap: 12px; }
 .settings section { padding-block: 20px; border-top: 1px solid var(--line); }
+.settings .title + p { margin-bottom: 16px; }
+.tool form { margin-top: 12px; max-width: 440px; }
+.tool form > div:not(.row) { display: grid; gap: 4px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .section-head h2 { font-size: 16px; }
 .accounts li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 8px; }
-input[type="url"], input[type="password"], input[type="text"], input[type="email"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
+input[type="url"], input[type="text"] { flex: 1 1 220px; font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink); color: inherit; }
 .notice { position: sticky; top: 0; z-index: 10; margin: 0; padding: 12px 24px; background: var(--ink); }
 button.link { padding: 0; margin-right: 10px; border: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; }
 .neutral { background: var(--raised); border-color: var(--line); color: var(--paper); }
@@ -172,8 +173,6 @@ a.card:hover { border-color: var(--muted); }
   .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; align-items: start; }
 }
 @media (min-width: 1900px) {
-  .settings { max-width: 1900px; }
-  .settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .decision { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
 @media (min-width: 901px) {

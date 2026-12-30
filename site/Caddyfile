@@ -1,0 +1,30 @@
+# The HTTPS is done before it gets here, by Cloudflare and Coolify.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	# From when Torii was a service here.
+	redir /privacy* / permanent
+	redir /terms* / permanent
+
+	root * /srv
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Content-Type-Options nosniff
+		-Server
+		# Asks if it changed on every visit, so a new version shows at once.
+		Cache-Control no-cache
+	}
+	@heavy path /fonts/*.woff2 /video/*
+	header @heavy Cache-Control "public, max-age=2592000"
+
+	file_server
+	handle_errors {
+		rewrite * /index.html
+		file_server
+	}
+}

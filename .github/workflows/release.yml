@@ -1,0 +1,46 @@
+name: release
+
+# release-please keeps a release pull request open from the Conventional Commits on main. Merging it tags the
+# version, and this workflow then publishes the package with trusted publishing: no npm token is stored.
+on:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: release }
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      # A token of its own, so the release pull request runs the CI: GitHub runs nothing for one opened with GITHUB_TOKEN.
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with: { token: "${{ secrets.RELEASE_PLEASE_TOKEN }}" }
+
+  npm:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.release-please.outputs.tag }}", persist-credentials: false }
+      - uses: pnpm/action-setup@v6
+      # No cache here: what is published is not built from something another workflow could have left.
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, registry-url: "https://registry.npmjs.org", package-manager-cache: false }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+      - name: What was built installs and runs
+        env: { VERSION: "${{ needs.release-please.outputs.version }}" }
+        run: |
+          npm install --prefix "$RUNNER_TEMP/try" "$(npm pack ./dist --pack-destination "$RUNNER_TEMP" --silent | sed "s|^|$RUNNER_TEMP/|")"
+          test "$("$RUNNER_TEMP/try/node_modules/.bin/torii" --version)" = "$VERSION"
+      - run: npm publish ./dist

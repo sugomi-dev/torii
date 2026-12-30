@@ -6,7 +6,7 @@ status: accepted
 
 # Nothing from a pull request is executed
 
-> Anyone can open one. The server only downloads it with git, and the reviewers only read it.
+> Anyone can open one. Torii only downloads it with git, and the reviewers only read it.
 
 <!-- sugomi:yours -->
 <!-- sugomi:end -->
@@ -17,4 +17,4 @@ status: accepted
 
 ## What keeps it
 
-- `only-git-runs`
+Nothing can. It is about the arguments git and the AIs get, not about imports. The end-to-end tests check it.

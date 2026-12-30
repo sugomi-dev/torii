@@ -1,6 +1,34 @@
-export const ENGINES = ["claude", "codex", "gemini"] as const;
+export const ENGINES = ["claude", "codex"] as const;
 export type Engine = (typeof ENGINES)[number];
-export const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
+export const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex" };
+
+/** The programs of the user's computer that Torii works with. */
+export const TOOLS = ["git", "gh", ...ENGINES] as const;
+export type ToolName = (typeof TOOLS)[number];
+
+/** What the user chose for one of them. What is missing is found by Torii, or left to the program. */
+export interface ToolConfig {
+  path?: string;
+  /** Where it keeps its settings and its sign-in. */
+  folder?: string;
+  /** Which of the accounts of gh. */
+  account?: string;
+  /** For the AIs. */
+  model?: string;
+}
+
+export interface ToolState {
+  name: ToolName;
+  config: ToolConfig;
+  /** Null when it is not on this computer. */
+  path: string | null;
+  version: string | null;
+  ready: boolean;
+  detail: string;
+  /** Who is signed in, when the program says it. */
+  account: string | null;
+  accounts: string[];
+}
 
 export type Severity = "critical" | "high" | "medium" | "low";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -137,14 +165,6 @@ export interface LogLine {
   kind: "info" | "tool" | "text" | "warn";
   text: string;
 }
-
-/** What a runner streams back, one JSON object per line. */
-export type RunnerEvent =
-  | { type: "ping" }
-  | { type: "log"; kind: LogLine["kind"]; text: string }
-  | { type: "result"; output: unknown; usage: Usage }
-  /** `limited` when the account has no usage left, so the same job may work with the other AI. */
-  | { type: "error"; message: string; limited?: boolean };
 
 export interface Usage {
   inputTokens: number;

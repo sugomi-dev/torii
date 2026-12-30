@@ -2,13 +2,11 @@ import type { Change, ChatMessage, Flow, FollowUp, LogLine, NodeStatus, Pull, Ru
 import { sql } from "drizzle-orm";
 import { bigint, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { foreignJson, foreignText } from "../platform/columns.ts";
-import { users } from "../users/schema.ts";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
 export const runs = pgTable("runs", {
   id: uuid().primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   repo: text().notNull(),
   number: integer().notNull(),
   pull: foreignJson<Pull>().notNull(),
@@ -18,8 +16,8 @@ export const runs = pgTable("runs", {
   createdAt: time("created_at").notNull().defaultNow(),
   finishedAt: time("finished_at"),
 }, (t) => [
-  index("runs_by_date").on(t.userId, t.createdAt.desc().nullsFirst()),
-  uniqueIndex("one_open_run_per_pull").on(t.userId, t.repo, t.number).where(sql`${t.status} IN ('running', 'waiting')`),
+  index("runs_by_date").on(t.createdAt.desc().nullsFirst()),
+  uniqueIndex("one_open_run_per_pull").on(t.repo, t.number).where(sql`${t.status} IN ('running', 'waiting')`),
 ]);
 
 export const nodeStates = pgTable("node_states", {

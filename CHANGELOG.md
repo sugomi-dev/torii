@@ -1,6 +1,6 @@
 # Changelog
 
-What changes for whoever uses Torii or runs their own. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
+What changes for whoever uses Torii. The versions follow [Semantic Versioning](https://semver.org): before 1.0, a new
 minor version can ask something of you when you update, and this page says what.
 
 ## 0.1.0 (2026-12-29)

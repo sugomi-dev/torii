@@ -21,103 +21,12 @@
     "openOnGitHub": "Abrir a review no GitHub",
     "by": "por {{author}}",
     "notConnected": "{{name}} (não conectado)",
-    "noUsage": "{{name}} (sem limite de uso)",
-    "outOfUsage": "{{name}} está sem limite de uso. A mensagem foi: “{{detail}}”",
+    "noUsage": "{{name}} (limite de uso atingido)",
+    "outOfUsage": "{{name}} atingiu o limite de uso. A mensagem foi: “{{detail}}”",
     "cantReview_one": "{{names}} ainda não pode revisar.",
     "cantReview_other": "{{names}} ainda não podem revisar.",
-    "noRepository": "O Torii ainda não enxerga nenhum repositório."
-  },
-  "welcome": {
-    "title": "Entrar no Torii",
-    "about": "Você precisa de um convite de quem mantém este Torii. O login usa o app Torii by Sugomi no GitHub, que só pode:",
-    "canReview": "ler PRs e publicar reviews",
-    "canRead": "ler o código, nunca alterar",
-    "choose": "Depois, instale nos repositórios que você escolher.",
-    "typeCode": "Digite este código no GitHub:",
-    "copy": "Copiar",
-    "openGitHub": "Abrir o GitHub",
-    "waiting": "Esta página continua sozinha quando você terminar lá.",
-    "signIn": "Entrar com o GitHub",
-    "errors": {"uninvited": "Esse usuário do GitHub não tem convite. Peça um a quem mantém este Torii.", "signin": "O login não foi concluído. Tente de novo."}
-  },
-  "landing": {
-    "home": "Torii, início",
-    "how": "Como funciona",
-    "signIn": "Entrar",
-    "skip": "Ir para o conteúdo",
-    "title": "PRs lidas antes de chegarem em você",
-    "about": "Quando alguém pede a sua review, o Claude Code, o Codex ou o Gemini leem o código primeiro. Você discute o que eles acharam, fica com o que importa e publica no seu nome.",
-    "cta": "Entrar com o GitHub",
-    "seeHow": "Ver como funciona",
-    "demo": {
-      "caption": "Uma review de exemplo, esperando a decisão.",
-      "pull": "Tentar de novo os pagamentos que falharam",
-      "checkout": "Baixar código",
-      "files": "6 arquivos",
-      "bugs": "Bugs",
-      "security": "Segurança",
-      "merge": "Juntar",
-      "decision": "Sua decisão",
-      "publish": "Publicar",
-      "none": "0 pontos",
-      "one": "1 ponto",
-      "finding": "Uma nova tentativa pode cobrar o cliente duas vezes",
-      "where": "payments/retry.ts:42",
-      "why": "O tempo pode esgotar depois que a cobrança passou. Mande a mesma chave de idempotência em todas as tentativas.",
-      "ask": "O provedor já cuida disso por 24 horas. Ainda é um problema?",
-      "reply": "Sim, mas menor: o job tenta por até 3 dias. Baixei para média e expliquei esse intervalo.",
-      "changed": "Gravidade: alta → média",
-      "undo": "Desfazer"
-    },
-    "steps": {
-      "title": "Do pedido até a aprovação",
-      "notice": "Ele percebe o pedido",
-      "noticeText": "O Torii pergunta ao GitHub a cada minuto. Não tem webhook para configurar, e você não precisa ser admin do repositório.",
-      "read": "As IAs leem o código",
-      "readText": "Cada etapa procura uma coisa, como bugs ou segurança, e você escolhe qual IA faz. Quando uma fica sem limite de uso, outra assume.",
-      "decide": "Você decide",
-      "decideText": "Mantenha um ponto, mude o texto ou descarte. Na primeira review, nada chega ao GitHub até você publicar.",
-      "follow": "Ele acompanha",
-      "followText": "Quando o autor responde ou envia código, cada ponto aberto é conferido de novo: corrigido, não é problema, aceito ou ainda aberto."
-    },
-    "video": {"title": "Veja uma de verdade", "text": "O que as IAs dizem aqui é real. Vem da review de um pull request de teste, feita durante a construção do Torii e reproduzida sem as esperas.", "label": "Gravação de uma review no Torii"},
-    "talk": {
-      "title": "Discorde dele",
-      "text": "Diga à IA por que um ponto está errado, ou peça outro idioma ou um tom mais leve. A lista muda enquanto vocês conversam, e toda mudança pode ser desfeita.",
-      "end": "Essa lista final é o que vai ser publicado, como comentário, pedido de alterações ou aprovação."
-    },
-    "yours": {
-      "title": "Do jeito que você revisa",
-      "flow": "Seu fluxo",
-      "flowText": "Adicione etapas de desempenho, testes ou das suas próprias regras, e escreva o que cada uma procura.",
-      "language": "Seu idioma",
-      "languageText": "As reviews seguem o idioma da PR, ou o que você escolher. O painel está em português e inglês.",
-      "autopilot": "Piloto automático, se quiser",
-      "autopilotText": "Decida a primeira review, e o Torii pode responder, fechar o que foi resolvido e aprovar as próximas rodadas no seu nome. Ele só funciona se você ligar."
-    },
-    "trust": {
-      "title": "No que ele pode mexer",
-      "github": "No GitHub",
-      "githubText": "Ele lê código e PRs, e escreve reviews, só nos repositórios que você escolher. Não consegue alterar código.",
-      "code": "No seu código",
-      "codeText": "Nada de uma PR é executado. O código vai para a IA que você conectar, Anthropic, OpenAI ou Google, na sua própria conta.",
-      "keys": "Nas suas contas",
-      "keysText": "As chaves de API são criptografadas e usadas só nas suas reviews. As IAs nunca recebem o seu acesso ao GitHub."
-    },
-    "end": {
-      "title": "Deixe ele ler a próxima primeiro",
-      "invited": "Por enquanto, o Torii é só para convidados. Se você tem um convite, entre com o usuário do GitHub que foi convidado.",
-      "ask": "Pedir um convite",
-      "own": "Ou rode o seu: o Torii é <a>open source</a>.",
-      "byInvitation": "Você precisa de um convite de quem mantém este Torii."
-    },
-    "footer": {
-      "by": "Uma ferramenta da <a>Sugomi</a>",
-      "source": "Código-fonte",
-      "contact": "Contato",
-      "privacy": "Privacidade",
-      "terms": "Termos"
-    }
+    "closed": "Abra o Torii em um terminal deste computador. Só a janela que ele abre pode ver as suas reviews:",
+    "toolMissing": "O {{name}} não está pronto neste computador."
   },
   "home": {
     "title": "Reviews",
@@ -143,26 +52,23 @@
     "failed_other": "{{steps}} falharam",
     "following": "Esperando o autor",
     "followingEmpty": "Nenhuma review publicada tem pontos em aberto.",
-    "link": "Ou revise um pull request dos seus repositórios pelo link:",
-    "closed": "O app do Torii não está instalado em {{repo}}, então o GitHub não vai deixar você publicar a review lá. Ainda dá para ler tudo aqui.",
-    "reviewAnyway": "Revisar mesmo assim"
+    "link": "Ou revise qualquer pull request pelo link:"
   },
   "guide": {
     "title": "Sua primeira review",
     "about": "Três passos, e o próximo pedido já chega lido até você.",
     "done": "Feito",
-    "repositories": "Escolha os repositórios",
-    "repositoriesText": "Instale o app do GitHub onde você revisa código. Ele lê código e escreve reviews, e não consegue alterar código. Em uma organização, talvez um dono precise aprovar.",
-    "repositoriesDone": "O Torii enxerga: {{names}}.",
-    "installed": "Já instalei",
     "ai": "Conecte uma IA",
-    "aiText": "Claude Code, Codex ou Gemini. Uma basta, e ela usa a sua própria conta.",
+    "aiText": "Claude Code ou Codex. Uma basta, e o Torii usa a deste computador, com a sua própria conta.",
     "aiDone": "Pronto: {{names}}.",
-    "connect": "Conectar nas Configurações",
+    "connect": "Ver nas Configurações",
     "review": "Revise um pull request",
     "reviewText": "Cole o link de um, até de um seu. Depois disso, sempre que alguém pedir a sua review, o Torii começa sozinho.",
     "link": "Link do pull request",
-    "reviewLocked": "Termine antes os dois passos acima."
+    "reviewLocked": "Termine antes os dois passos acima.",
+    "github": "Conecte o GitHub",
+    "githubText": "O Torii usa o gh e o git deste computador, com a conta em que você já entrou. Não há nada para instalar no GitHub.",
+    "githubDone": "Conectado como {{login}}."
   },
   "run": {
     "cancel": "Cancelar review",
@@ -205,11 +111,23 @@
     "runningAgain": "Rodando de novo: {{steps}}. Você decide quando terminar.",
     "nothing": "Os revisores não encontraram nada a apontar.",
     "nothingPartial": "Os revisores que terminaram não encontraram nada a apontar.",
-    "message": "Mensagem", "write": "Gerar mensagem", "improve": "Melhorar o texto", "writing": "Escrevendo…", "writeHint": "Escrita a partir do que você decidiu aqui e na lista. Dá para editar antes de publicar.",
+    "message": "Mensagem",
+    "write": "Gerar mensagem",
+    "improve": "Melhorar o texto",
+    "writing": "Escrevendo…",
+    "writeHint": "Escrita a partir do que você decidiu aqui e na lista. Dá para editar antes de publicar.",
     "reviewAs": "Tipo de review",
     "own": "Esta PR é sua, então o GitHub só permite comentar.",
-    "event": {"REQUEST_CHANGES": "Pedir alterações", "COMMENT": "Comentar", "APPROVE": "Aprovar"},
-    "publish": {"REQUEST_CHANGES": "Pedir alterações no GitHub", "COMMENT": "Comentar no GitHub", "APPROVE": "Aprovar no GitHub"},
+    "event": {
+      "REQUEST_CHANGES": "Pedir alterações",
+      "COMMENT": "Comentar",
+      "APPROVE": "Aprovar"
+    },
+    "publish": {
+      "REQUEST_CHANGES": "Pedir alterações no GitHub",
+      "COMMENT": "Comentar no GitHub",
+      "APPROVE": "Aprovar no GitHub"
+    },
     "publishWith": "{{action}} com {{n}}",
     "editing": "A IA está mexendo na lista. Você pode publicar quando ela responder.",
     "discard": "Descartar review",
@@ -226,7 +144,12 @@
     "who": "Quem responde",
     "stop": "Parar",
     "send": "Enviar",
-    "action": {"add": "Adicionou", "update": "Mudou", "remove": "Removeu", "thread": "Decidiu"},
+    "action": {
+      "add": "Adicionou",
+      "update": "Mudou",
+      "remove": "Removeu",
+      "thread": "Decidiu"
+    },
     "before": "Como era",
     "undo": "Desfazer",
     "undoLabel": "Desfazer: {{title}}",
@@ -235,7 +158,10 @@
   },
   "flow": {
     "title": "Fluxo",
-    "kind": {"review": "Primeira review", "follow": "Rodadas seguintes"},
+    "kind": {
+      "review": "Primeira review",
+      "follow": "Rodadas seguintes"
+    },
     "about": {
       "review": "O que acontece quando uma PR pede a sua review. As etapas do meio rodam lado a lado, e o que elas encontram é reunido para você decidir.",
       "follow": "O que acontece quando o autor responde ou envia código depois de uma review publicada."
@@ -247,7 +173,7 @@
     "name": "Nome",
     "nameHint": "Aparece junto do que esta etapa encontra.",
     "engine": "Quem faz",
-    "engineHint": "Se não estiver conectado ou estiver sem limite de uso, outro faz a etapa.",
+    "engineHint": "Se não estiver conectado ou tiver atingido o limite de uso, outro faz a etapa.",
     "prompt": "O que procurar",
     "promptPlaceholder": "Procure consultas dentro de loops e listas sem limite.",
     "promptHint": "Diga só o que importa nesta etapa. O Torii já explica à IA como ler o código, o que não apontar e como responder.",
@@ -261,10 +187,25 @@
       "publish": "Publica a review no GitHub, no seu nome."
     },
     "presets": {
-      "performance": {"label": "Riscos de desempenho", "about": "Consultas em loops, falta de limites, trabalho à toa", "prompt": "Procure riscos de desempenho que o próprio código mostra: consultas ou requisições dentro de loops, listas lidas sem limite, filtros em colunas que as migrations daqui deixam sem índice, trabalho repetido à toa, memória que só cresce e operações lentas que travam as outras. Você não pode medir nada, então nunca afirme que algo está lento: diga em que condição vira problema, como um cliente com muitos pedidos."},
-      "tests": {"label": "Testes", "about": "O que mudou e nenhum teste cobre", "prompt": "Procure comportamentos que esta mudança adiciona ou altera e que nenhum teste cobre, e testes que passariam mesmo com o código errado. Aponte só casos em que um erro faria diferença, e diga qual caso testar."},
-      "breaking": {"label": "Compatibilidade", "about": "APIs, dados e configurações que param de funcionar", "prompt": "Procure mudanças que quebram quem já usa isto: APIs públicas, formatos de resposta, migrações de banco, dados salvos, configurações e variáveis de ambiente. Diga quem quebra e como mudar com segurança."},
-      "blank": {"label": "Em branco", "about": "Escreva as suas próprias instruções"}
+      "performance": {
+        "label": "Riscos de desempenho",
+        "about": "Consultas em loops, falta de limites, trabalho à toa",
+        "prompt": "Procure riscos de desempenho que o próprio código mostra: consultas ou requisições dentro de loops, listas lidas sem limite, filtros em colunas que as migrations daqui deixam sem índice, trabalho repetido à toa, memória que só cresce e operações lentas que travam as outras. Você não pode medir nada, então nunca afirme que algo está lento: diga em que condição vira problema, como um cliente com muitos pedidos."
+      },
+      "tests": {
+        "label": "Testes",
+        "about": "O que mudou e nenhum teste cobre",
+        "prompt": "Procure comportamentos que esta mudança adiciona ou altera e que nenhum teste cobre, e testes que passariam mesmo com o código errado. Aponte só casos em que um erro faria diferença, e diga qual caso testar."
+      },
+      "breaking": {
+        "label": "Compatibilidade",
+        "about": "APIs, dados e configurações que param de funcionar",
+        "prompt": "Procure mudanças que quebram quem já usa isto: APIs públicas, formatos de resposta, migrações de banco, dados salvos, configurações e variáveis de ambiente. Diga quem quebra e como mudar com segurança."
+      },
+      "blank": {
+        "label": "Em branco",
+        "about": "Escreva as suas próprias instruções"
+      }
     },
     "save": "Salvar fluxo",
     "discard": "Descartar mudanças",
@@ -276,15 +217,54 @@
   "settings": {
     "title": "Configurações",
     "back": "Voltar para as reviews",
-    "github": {"signedInAs": "Conectado como {{login}}", "about": "O Torii só alcança as contas abaixo. As reviews saem no seu nome, e só quando você publica.", "none": "Nenhum repositório ainda. Escolha quais o Torii pode alcançar. Em uma organização, um dos donos pode precisar aprovar.", "suspended": "suspenso", "allRepositories": "todos os repositórios", "chosenRepositories": "repositórios escolhidos", "change": "Mudar", "changeLabel": "Mudar o acesso a {{account}}", "add": "Adicionar conta ou organização", "choose": "Escolher repositórios", "signOut": "Sair neste navegador", "permission": {"pull_requests": "PRs", "contents": "Código", "metadata": "Dados do repositório"}, "access": {"read": "só leitura", "write": "leitura e escrita", "admin": "controle total"}},
-    "keys": {"using": "Usando uma chave de API", "remove": "Remover a chave", "checking": "Verificando…", "save": "Salvar chave"},
-    "claude": {"saved": "Chave de API terminada em <code>{{hint}}</code>. A Anthropic cobra pelo uso.", "enter": "Chave de API do <a>Claude Console</a>. A Anthropic cobra pelo uso.", "subscription": "Usar uma assinatura do Claude", "subscriptionHow": "A Anthropic não permite que outras ferramentas ofereçam o login do Claude, por isso aqui não há um botão. Entre direto no Claude Code, no servidor:", "thenRemove": "Depois, remova a chave acima, porque ela tem prioridade."},
-    "codex": {"saved": "Chave de API terminada em <code>{{hint}}</code>. A OpenAI cobra pelo uso.", "enter": "Chave de API da <a>OpenAI Platform</a>. A OpenAI cobra pelo uso.", "about": "Use o seu plano do ChatGPT ou uma chave de API. No ChatGPT, o Torii é um app separado, e você escolhe quanto do plano ele pode usar.", "plan": "O Torii usa o seu plano do ChatGPT.", "planOf": "O Torii usa o plano do ChatGPT de <b>{{email}}</b>.", "planHow": "As reviews com o Codex contam como uso do app Torii. No ChatGPT você acompanha e escolhe quanto ele pode usar.", "usage": "Gerenciar uso", "signOut": "Sair do ChatGPT", "signIn": "Continuar com o ChatGPT", "startAgain": "Começar de novo", "finishOn": "Autorize o Torii na <a>página do ChatGPT</a>. No fim, ela abre uma página que não carrega, e isso é esperado.", "address": "Copie o endereço dessa página e cole aqui:", "finish": "Concluir", "own": "Até lá, ele usa o login do próprio Codex, com os limites do Codex.", "ownSignOut": "Sair do Codex"},
-    "gemini": {"saved": "Chave de API com final <code>{{hint}}</code>. O Google cobra o uso.", "enter": "Chave de API do <a>Google AI Studio</a>.", "paid": "Para código privado, use a chave de um projeto com faturamento ativo. Na cota gratuita, o Google pode usar o que recebe para melhorar os produtos dele, e pessoas podem ler."},
-    "people": {"title": "Pessoas", "about": "Quem pode entrar. Cada pessoa conecta o próprio GitHub e as próprias IAs, e ninguém vê as reviews de outra.", "owner": "dono", "invited": "ainda não entrou", "login": "Usuário do GitHub", "invite": "Convidar", "remove": "Remover", "removeLabel": "Remover {{login}}", "removeConfirm": "Remover {{login}}, com as reviews e as chaves? Não dá para desfazer."},
-    "email": {"title": "Avisos por e-mail", "about": "Receba um e-mail quando uma review estiver pronta para você, ou quando ela falhar. Ele traz o nome do pull request e um link, nunca código.", "on": "Enviando para <b>{{address}}</b>.", "stop": "Parar os e-mails", "address": "Seu e-mail", "send": "Me envie um código", "code": "Digite o código enviado para {{address}}", "confirm": "Confirmar"},
-    "reviewers": {"title": "Quem revisa", "about": "As etapas da review, o que cada uma procura e quem faz ficam no fluxo.", "edit": "Editar o fluxo"},
-    "language": {"title": "Idioma", "panel": "Este painel", "reviews": "Reviews", "samePull": "O mesmo da PR", "about": "O idioma das reviews é o que vai para o GitHub, a partir da próxima etapa que rodar. Na conversa, a IA responde no idioma em que você escreve."}
+    "reviewers": {
+      "title": "Quem revisa",
+      "about": "As etapas da review, o que cada uma procura e quem faz ficam no fluxo.",
+      "edit": "Editar o fluxo"
+    },
+    "language": {
+      "title": "Idioma",
+      "panel": "Este painel",
+      "reviews": "Reviews",
+      "samePull": "O mesmo da PR",
+      "about": "O idioma das reviews é o que vai para o GitHub, a partir da próxima etapa que rodar. Na conversa, a IA responde no idioma em que você escreve."
+    },
+    "tools": {
+      "intro": "O Torii trabalha com os programas deste computador e os logins que eles já têm. Ele nunca pede senha nem chave.",
+      "checkAgain": "Procurar de novo",
+      "about": {
+        "gh": "Lê os pull requests e publica as suas reviews, no seu nome.",
+        "git": "Baixa o código para revisar.",
+        "claude": "Revisa com a sua conta do Claude Code.",
+        "codex": "Revisa com a sua conta do Codex."
+      },
+      "limited": "Limite de uso atingido",
+      "missing": "Ele não foi encontrado neste computador.",
+      "install": "Como instalar",
+      "signIn": "Entre por um terminal e depois procure de novo:",
+      "test": "Testar",
+      "testing": "Testando…",
+      "testCost": "Faz um pedido pequeno, na sua conta.",
+      "configure": "Configurar",
+      "path": "Caminho do programa",
+      "folder": "Pasta de configuração",
+      "account": "Conta",
+      "accountActive": "A que está ativa no gh",
+      "model": "Modelo",
+      "modelDefault": "O padrão do programa",
+      "save": "Salvar"
+    },
+    "requests": {
+      "title": "Pedidos",
+      "teams": "Revisar também o que pedem para os meus times",
+      "about": "Sem isso, só começa uma review quando pedem para você, pelo nome."
+    },
+    "notices": {
+      "title": "Avisos",
+      "on": "Me avise quando uma review precisar de mim",
+      "about": "Um aviso do navegador quando uma review fica pronta ou falha. A janela do Torii precisa estar aberta, mesmo atrás de outras.",
+      "blocked": "O navegador está bloqueando os avisos desta página. Libere nas configurações dele."
+    }
   },
   "follow": {
     "waiting_one": "Esperando o autor, {{count}} ponto em aberto",
@@ -300,7 +280,13 @@
     "title": "Pontos em aberto",
     "newProblems": "Problemas novos",
     "none": "Não havia nada em aberto.",
-    "verdict": {"fixed": "resolvido", "not_a_problem": "não é problema", "accepted": "aceito", "open": "continua aberto", "unchecked": "não conferido"},
+    "verdict": {
+      "fixed": "resolvido",
+      "not_a_problem": "não é problema",
+      "accepted": "aceito",
+      "open": "continua aberto",
+      "unchecked": "não conferido"
+    },
     "youDecide": "O autor assume esse risco. Se você concorda, feche o ponto.",
     "resolvedByOthers": "Alguém já fechou no GitHub.",
     "conversation_one": "Ponto e {{count}} resposta",
@@ -312,7 +298,10 @@
     "closes": "Fechado nesta rodada.",
     "summary": "Fecha {{closing}}, responde {{replying}} e deixa {{open}} em aberto.",
     "problems": "A review foi publicada, mas o GitHub recusou isto. Termine por lá:",
-    "problem": {"reply": "Responder", "close": "Fechar"}
+    "problem": {
+      "reply": "Responder",
+      "close": "Fechar"
+    }
   },
   "stale": {
     "text": "O autor enviou código ou respondeu depois desta análise.",
@@ -329,6 +318,16 @@
     "about": "Nas próximas rodadas, o Torii responde e fecha os pontos sozinho, publica problemas novos e aprova quando tudo estiver resolvido. Você só é chamado para o que o autor não vai corrigir ou se algo falhar.",
     "risk": "Ele publica e aprova no seu nome. A primeira review é sempre decidida por você, e dá para mudar isso em cada uma.",
     "decided": "Decidido pelo piloto automático.",
-    "stop": {"accepted": "O piloto automático deixou esta para você: o que falta é um risco que o autor quer assumir. Feche o ponto se concordar.", "failed": "O piloto automático deixou esta para você: uma etapa falhou, então nem tudo foi conferido.", "limit": "O piloto automático deixou esta para você: já foram rodadas demais nesta PR."}
+    "stop": {
+      "accepted": "O piloto automático deixou esta para você: o que falta é um risco que o autor quer assumir. Feche o ponto se concordar.",
+      "failed": "O piloto automático deixou esta para você: uma etapa falhou, então nem tudo foi conferido.",
+      "limit": "O piloto automático deixou esta para você: já foram rodadas demais nesta PR."
+    }
+  },
+  "notice": {
+    "waiting_zero": "Review pronta, sem nada para apontar",
+    "waiting_one": "Review pronta, com {{count}} ponto para decidir",
+    "waiting_other": "Review pronta, com {{count}} pontos para decidir",
+    "failed": "A review falhou"
   }
 }

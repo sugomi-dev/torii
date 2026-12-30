@@ -1,18 +1,10 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
-const account = `${process.env.HOME}/codex-account`;
+// Stands in for Codex: same output format, scripted answers.
+import { existsSync, readFileSync } from "node:fs";
+if (process.argv[2] === "--version") { console.log("codex-cli 0.9.1"); process.exit(0); }
+const account = `${process.env.CODEX_HOME ?? process.env.HOME}/codex-account`;
 if (process.argv[3] === "status") process.exit(existsSync(account) ? 0 : 1);
-if (process.argv[2] === "logout") { rmSync(account); process.exit(0); }
-if (process.argv[3] === "--with-api-key") { writeFileSync(`${process.env.CODEX_HOME}/key`, readFileSync(0, "utf8")); process.exit(0); }
 const prompt = readFileSync(0, "utf8");
-const key = `${process.env.CODEX_HOME}/key`;
-if (existsSync(key)) writeFileSync(`${process.env.HOME}/codex-key-run`, readFileSync(key));
-const relay = /base_url="([^"]+)"/.exec(process.argv.join(" "))?.[1];
-if (relay) {
-  const { status } = await fetch(`${relay}/responses`, { method: "POST", headers: { authorization: `Bearer ${process.env.TORII_RELAY_PASSWORD}`, originator: "codex_exec" }, body: "{}" });
-  writeFileSync(`${process.env.HOME}/codex-plan-run`, JSON.stringify({ status, env: process.env, model: process.argv[process.argv.indexOf("-m") + 1] }));
-}
 const out = (e) => console.log(JSON.stringify(e));
 if (prompt.includes("BROKEN") && !existsSync(`${process.env.HOME}/codex-fixed`)) out({ type: "turn.failed", error: { message: "stream disconnected" } });
 else if (existsSync(`${process.env.HOME}/codex-limit`)) out({ type: "turn.failed", error: { message: "You’ve hit your usage limit. Try again at 3:17 AM." } });

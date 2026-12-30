@@ -14,9 +14,9 @@ test("every step runs between the checkout and the merge, and the flow stays cen
   assert.equal(y("checkout"), y("security"));
 });
 
-test("the built-in steps keep the AIs chosen before, until the user saves their own", () => {
-  assert.deepEqual(stepsOf("review", null, { security: "claude" }).map((s) => s.engine), ["claude", "claude"]);
-  assert.deepEqual(stepsOf("review", [step()], { security: "claude" }), [step()]);
+test("the built-in steps are used until the user saves their own", () => {
+  assert.deepEqual(stepsOf("review", null), review);
+  assert.deepEqual(stepsOf("review", [step()]), [step()]);
 });
 
 test("steps that would break a review are refused", () => {

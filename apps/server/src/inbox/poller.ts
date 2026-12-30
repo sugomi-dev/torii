@@ -1,8 +1,7 @@
 import type { FollowRepository } from "../follows/repository.ts";
 import { news, openThreads } from "../follows/rules.ts";
-import type { Accounts } from "../github/accounts.ts";
+import type { Account } from "../github/account.ts";
 import { type GitHub, GitHubError } from "../github/client.ts";
-import type { Installation } from "../github/types.ts";
 import { Refused } from "../platform/refused.ts";
 import type { Executor } from "../reviews/executor.ts";
 import type { RunRepository } from "../reviews/repository.ts";
@@ -10,9 +9,9 @@ import type { SettingsRepository } from "../settings/repository.ts";
 import type { PullRepository } from "./repository.ts";
 
 interface Deps {
-  pulls: PullRepository; runs: RunRepository; follows: FollowRepository; settings: SettingsRepository; accounts: Accounts; executor: Executor;
+  pulls: PullRepository; runs: RunRepository; follows: FollowRepository; settings: SettingsRepository; account: Account; executor: Executor;
   /** Also what was asked from the teams of the user. */
-  teams: boolean;
+  teams: () => Promise<boolean>;
   /** How long a followed pull request has to be quiet before another round. */
   quietMs: number;
 }
@@ -24,14 +23,12 @@ const SEARCH_DELAY_MS = 10 * 60_000;
  * Watches for review requests. A PR leaves the search once reviewed and comes back when a review is
  * requested again, so "new in the list" is what starts a run.
  * Unless nothing happened to it since the last look: then it was already waiting and only became
- * visible now (the first sign-in, or an organization that just gave access). Those are only listed,
+ * visible now (the first time, or a repository the user just got access to). Those are only listed,
  * because reviewing a whole backlog could burn a quota.
  */
 export class Poller {
   lastAt: number | null = null;
   error: string | null = null;
-  /** Where the app is installed. Null until the first look. */
-  installations: Installation[] | null = null;
   #d: Deps;
   #busy: Promise<void> | null = null;
   /** The last thing seen on each followed pull request, and when. People push and answer in bursts. */
@@ -45,11 +42,11 @@ export class Poller {
 
   async #poll() {
     try {
-      const account = await this.#d.accounts.get();
-      if (!account) return;
-      this.installations = await account.github.installations();
+      const account = await this.#d.account.get();
+      // Settings already says that gh is not signed in.
+      if (!account) { this.error = null; return; }
       const startedAt = Date.now();
-      const { pulls, complete } = await account.github.reviewRequests(this.#d.teams);
+      const { pulls, complete } = await account.github.reviewRequests(await this.#d.teams());
       const known = new Set((await this.#d.pulls.all()).map((p) => `${p.repo}#${p.number}`));
       const last = await this.#d.settings.get("last_poll");
       const since = last ? Number(last) - SEARCH_DELAY_MS : Infinity;
@@ -70,7 +67,7 @@ export class Poller {
       failed = (await this.#followAll(account.github)) ?? failed;
       this.error = failed;
     } catch (e) {
-      this.error = e instanceof GitHubError && e.status === 401 ? "GitHub no longer accepts this sign-in. Sign out and in again." : (e as Error).message;
+      this.error = e instanceof GitHubError && e.status === 401 ? "GitHub no longer accepts the sign-in of gh. Run: gh auth login" : (e as Error).message;
     }
     this.lastAt = Date.now();
     this.#d.executor.emit("event", { type: "change", runId: null });

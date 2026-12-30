@@ -8,13 +8,13 @@ import type { LogRepository, MessageRepository, RunRepository } from "./reviews/
 import { DrizzleSettingsRepository } from "./settings/drizzle-repository.ts";
 import type { SettingsRepository } from "./settings/repository.ts";
 
-/** Everything kept about one user. Each of these sees only what is theirs, so nothing above has to remember to check. */
+/** Everything Torii keeps. */
 export interface Repositories {
   settings: SettingsRepository; pulls: PullRepository; follows: FollowRepository;
   runs: RunRepository; logs: LogRepository; messages: MessageRepository;
 }
 
-export const repositoriesOf = (db: Db, userId: number): Repositories => ({
-  settings: new DrizzleSettingsRepository(db, userId), pulls: new DrizzlePullRepository(db, userId), follows: new DrizzleFollowRepository(db, userId),
-  runs: new DrizzleRunRepository(db, userId), logs: new DrizzleLogRepository(db, userId), messages: new DrizzleMessageRepository(db, userId),
+export const repositoriesOf = (db: Db): Repositories => ({
+  settings: new DrizzleSettingsRepository(db), pulls: new DrizzlePullRepository(db), follows: new DrizzleFollowRepository(db),
+  runs: new DrizzleRunRepository(db), logs: new DrizzleLogRepository(db), messages: new DrizzleMessageRepository(db),
 });

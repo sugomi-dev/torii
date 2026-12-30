@@ -10,18 +10,17 @@ An arrow means "imports", and a dotted one, only types.
 <!-- sugomi:map:start .. --depth 2 --exclude vitest.config.ts -->
 ```mermaid
 flowchart LR
+  n3["scripts/"]
   subgraph s0["apps"]
-    n0["runner/"]
-    n1["server/"]
-    n2["web/"]
+    n0["server/"]
+    n1["web/"]
   end
   subgraph s1["packages"]
-    n3["shared/"]
+    n2["shared/"]
   end
-  n0 --> n3
-  n1 --> n3
-  n2 -.-> n1
-  n2 --> n3
+  n0 --> n2
+  n1 -.-> n0
+  n1 --> n2
 ```
 <!-- sugomi:map:end -->
 
@@ -33,14 +32,14 @@ One folder for each domain, and in it everything about that subject:
 
 | | |
 |---|---|
-| `users` | Who may sign in, and each person with what is theirs |
 | `inbox` | The pull requests waiting for a review, and asking GitHub for news |
 | `reviews` | The steps of a review, its findings and its discussion |
 | `follows` | What was left open in a published review |
-| `flows` | The steps each person chose |
-| `engines` | The AIs: keys, the runners, and whose turn it is |
-| `github` | The sign-in and the API of GitHub |
-| `settings` | What each person chose or connected, by name |
+| `flows` | The steps the user chose |
+| `tools` | The programs of the computer: where they are, who is signed in, and how the user wants them |
+| `engines` | The AIs: how each one is started and read, and whose turn it is |
+| `github` | The API of GitHub, with the token of gh |
+| `settings` | What the user chose, by name |
 
 A domain has the files it needs of these:
 
@@ -48,12 +47,12 @@ A domain has the files it needs of these:
 |---|---|
 | `schema.ts` | Its tables, in Drizzle |
 | `repository.ts` | What is kept, as an interface. The other files only know this one |
-| `drizzle-repository.ts` | How it is kept. It sees the data of one person |
+| `drizzle-repository.ts` | How it is kept. |
 | `router.ts` | Its part of the API |
 | the others | Its rules and services |
 
-Around them, `platform` has what knows no domain (configuration, encryption, the connection to the database), `api/trpc.ts`
-says who is asking, and `repositories.ts`, `router.ts` and `app.ts` put everything together.
+Around them, `platform` has what knows no domain (configuration, the database, starting programs, opening the window), `api/trpc.ts`
+refuses who did not come from a link of this Torii, and `repositories.ts`, `torii.ts`, `router.ts` and `app.ts` put everything together. `main.ts` is the command.
 
 The panel is split in the same way, with `common` for what every part uses.
 

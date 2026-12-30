@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// Stands in for gh. The first account of the list is the active one.
+import { appendFileSync, readFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args[0] === "--version") { console.log("gh version 2.99.0 (2026-12-01)"); process.exit(0); }
+appendFileSync(`${process.env.HOME}/gh-asked`, `${args.join(" ")}\n`);
+const accounts = readFileSync(`${process.env.HOME}/gh-accounts`, "utf8").split(",").filter(Boolean);
+if (args[1] === "status") console.log(JSON.stringify({ hosts: accounts.length ? { "github.com": accounts.map((login, i) => ({ login, active: i === 0, state: "success" })) } : {} }));
+if (!accounts.length) process.exit(1);
+if (args[1] === "token") console.log(`token-of-${args.includes("--user") ? args[args.indexOf("--user") + 1] : accounts[0]}`);

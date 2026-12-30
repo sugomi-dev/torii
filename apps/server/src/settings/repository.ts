@@ -1,4 +1,4 @@
-/** What one user chose or connected, by name. */
+/** What the user chose, by name. */
 export interface SettingsRepository {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
