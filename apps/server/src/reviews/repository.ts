@@ -17,6 +17,8 @@ export interface RunRepository {
   rounds(repo: string, number: number): Promise<Pick<Run, "id" | "status">[]>;
   /** What the finished reviews of a pull request found, taken out by the user or not. */
   known(repo: string, number: number): Promise<Pick<Finding, "path" | "line" | "title">[]>;
+  /** The titles of what the user left out of the last reviews of a repository, newest first. */
+  turnedDown(repo: string, except: string): Promise<string[]>;
   overview(ids: string[]): Promise<Map<string, Overview>>;
 
   nodes(id: string): Promise<NodeState[]>;

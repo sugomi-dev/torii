@@ -196,6 +196,12 @@ a.card:hover { border-color: var(--muted); }
   .flow > p { grid-column: 1 / -1; }
 }
 
+.notes { list-style: none; margin: 0; padding: 0; }
+.notes li { display: grid; gap: 4px; padding-block: 12px; border-top: 1px solid var(--line); }
+.notes p { max-width: 75ch; overflow-wrap: anywhere; }
+.knowledge { max-width: 860px; }
+.knowledge .field textarea { min-height: 64px; }
+
 /* The way to the first review. */
 .guide { display: grid; gap: 8px; max-width: 760px; padding-block: 12px 24px; }
 .guide ol { display: grid; gap: 0; margin-top: 16px; counter-reset: guide; }

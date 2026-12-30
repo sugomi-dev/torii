@@ -33,29 +33,35 @@ export const verifyStep = (engine: Engine): Step => ({ id: "verify", type: "veri
 export const isReviewer = ({ type }: { type: FlowNode["type"] }) => type === "review" || type === "recheck";
 
 /** The steps that are always there, before and after the reviewers. */
-export const FIXED_LABELS = ["Checkout", "Merge findings", "Your decision", "Publish"];
+export const FIXED_LABELS = ["Checkout", "Merge findings", "Your decision", "Publish", "Study the repository"];
 
 const COLUMN = 260;
 /** Between the tops of two reviewers. */
 const ROW = 110;
 
-/** The whole flow around these steps: they run side by side, and what they find is joined, checked if the user wants, and left for them to decide. */
-export function flowOf(kind: FlowKind, steps: Step[]): Flow {
+/**
+ * The whole flow around these steps: they run side by side, and what they find is joined, checked if the user wants, and left for them to decide.
+ * `study`: who studies the repository before them, when Torii doesn't know it yet.
+ */
+export function flowOf(kind: FlowKind, steps: Step[], study?: Engine): Flow {
   const reviewers = steps.filter(isReviewer);
   const verify = steps.find((s) => s.type === "verify");
   const middle = ((reviewers.length - 1) * ROW) / 2;
-  const last = verify ? 4 : 3;
+  const first = study ? 2 : 1;
+  const last = first + (verify ? 3 : 2);
+  const before = study ? "study" : "checkout";
   const fixed = (id: string, type: FlowNode["type"], label: string, column: number): FlowNode => ({ id, type, label, position: { x: column * COLUMN, y: middle } });
   return {
     name: kind === "review" ? "Default review" : "Follow-up",
     nodes: [
-      fixed("checkout", "checkout", FIXED_LABELS[0]!, 0),
-      ...reviewers.map((s, i): FlowNode => ({ id: s.id, type: s.type, label: s.label, engine: s.engine, ...(s.prompt ? { prompt: s.prompt } : {}), position: { x: COLUMN, y: i * ROW } })),
-      fixed("merge", "merge", FIXED_LABELS[1]!, 2), ...(verify ? [{ ...fixed(verify.id, "verify", verify.label, 3), engine: verify.engine }] : []),
+      fixed("checkout", "checkout", FIXED_LABELS[0]!, 0), ...(study ? [{ ...fixed("study", "study", FIXED_LABELS[4]!, 1), engine: study }] : []),
+      ...reviewers.map((s, i): FlowNode => ({ id: s.id, type: s.type, label: s.label, engine: s.engine, ...(s.prompt ? { prompt: s.prompt } : {}), position: { x: first * COLUMN, y: i * ROW } })),
+      fixed("merge", "merge", FIXED_LABELS[1]!, first + 1), ...(verify ? [{ ...fixed(verify.id, "verify", verify.label, first + 2), engine: verify.engine }] : []),
       fixed("approval", "approval", FIXED_LABELS[2]!, last), fixed("publish", "publish", FIXED_LABELS[3]!, last + 1),
     ],
     edges: [
-      ...reviewers.flatMap((s) => [{ from: "checkout", to: s.id }, { from: s.id, to: "merge" }]),
+      ...(study ? [{ from: "checkout", to: "study" }] : []),
+      ...reviewers.flatMap((s) => [{ from: before, to: s.id }, { from: s.id, to: "merge" }]),
       ...(verify ? [{ from: "merge", to: verify.id }, { from: verify.id, to: "approval" }] : [{ from: "merge", to: "approval" }]), { from: "approval", to: "publish" },
     ],
   };

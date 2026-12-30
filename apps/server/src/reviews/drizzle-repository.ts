@@ -1,5 +1,5 @@
 import type { ChatMessage, Finding, Flow, FollowUp, LogLine, NodeStatus, Pull, Run, RunStatus, Severity } from "@torii/shared";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { type Db, isTaken } from "../platform/database.ts";
 import type { LogRepository, MessageRepository, Overview, RunRepository } from "./repository.ts";
 import { logs, messages, nodeStates, runs } from "./schema.ts";
@@ -48,6 +48,15 @@ export class DrizzleRunRepository implements RunRepository {
     const found = new Map<string, Pick<Finding, "path" | "line" | "title">>();
     for (const { findings } of rows) for (const { path, line, title } of JSON.parse(findings ?? "[]") as Finding[]) found.set(JSON.stringify([path, line, title]), { path, line, title });
     return [...found.values()].slice(0, 200);
+  }
+  async turnedDown(repo: string, except: string) {
+    const rows = await this.#db.select({ findings: sql<string | null>`json_extract(${nodeStates.output}, '$.findings')`, decision: sql<string | null>`json_extract(${nodeStates.output}, '$.decision')` })
+      .from(nodeStates).innerJoin(runs, eq(runs.id, nodeStates.runId))
+      .where(and(eq(runs.repo, repo), ne(runs.id, except), eq(runs.status, "done"), eq(nodeStates.nodeId, "approval"))).orderBy(desc(runs.createdAt)).limit(30);
+    return rows.flatMap(({ findings, decision }) => {
+      const { selected, auto }: { selected?: string[]; auto?: { decided: boolean } } = JSON.parse(decision ?? "{}");
+      return !selected || auto?.decided ? [] : (JSON.parse(findings ?? "[]") as Finding[]).filter((f) => !selected.includes(f.id)).map((f) => f.title);
+    }).slice(0, 50);
   }
   async overview(ids: string[]) {
     const decision = sql`FILTER (WHERE ${nodeStates.nodeId} = 'approval')`;

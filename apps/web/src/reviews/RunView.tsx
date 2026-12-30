@@ -27,7 +27,7 @@ export function RunView({ id, state, act, start }: { id: string; state: AppState
         <div>
           <a className="soft" href={pull.url} target="_blank" rel="noreferrer">{pull.repo}#{pull.number}</a>
           <h1>{pull.title}</h1>
-          <p className="soft small">{t("common.by", { author: pull.author })} · {pull.headSha.slice(0, 7)} · {detail.openThreads ? t("follow.waiting", { count: detail.openThreads }) : t(`status.${run.status}`)}</p>
+          <p className="soft small">{t("common.by", { author: pull.author })} · {pull.headSha.slice(0, 7)} · {detail.openThreads ? t("follow.waiting", { count: detail.openThreads }) : t(`status.${run.status}`)} · <a href={`#repos/${pull.repo}`}>{t("knowledge.link")}</a></p>
           {detail.rounds.length > 1 && <p className="row small">{t("follow.rounds")} {detail.rounds.map((r, i) => <a key={r.id} href={`#${r.id}`} aria-current={r.id === id ? "page" : undefined} title={t(`status.${r.status}`)}>{i + 1}</a>)}</p>}
         </div>
         <div className="row">

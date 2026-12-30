@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stands in for Claude Code: same output format, scripted answers.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 const home = process.env.HOME;
 if (process.argv[2] === "--version") { console.log("2.1.0 (Claude Code)"); process.exit(0); }
 if (process.argv[2] === "auth") { console.log(JSON.stringify({ loggedIn: true, email: "me@claude.test" })); process.exit(0); }
@@ -9,11 +9,23 @@ if (model > 0) writeFileSync(`${home}/claude-model`, process.argv[model + 1]);
 const prompt = readFileSync(0, "utf8");
 const language = /^Write in (.*)\.$/m.exec(prompt)?.[1];
 if (language) writeFileSync(`${process.env.HOME}/claude-language`, language);
+if (prompt.includes("Your focus:")) writeFileSync(`${home}/claude-notes`, /<repository_notes>([^]*)<\/repository_notes>/.exec(prompt)?.[1] ?? "[]");
 const out = (e) => console.log(JSON.stringify(e));
 if (process.env.AWS_SECRET_ACCESS_KEY || "GH_TOKEN" in process.env || "GITHUB_TOKEN" in process.env) out({ type: "result", is_error: true, result: "secrets leaked into the CLI" });
 else if (existsSync(`${process.env.HOME}/claude-limit`)) out({ type: "result", is_error: true, result: "You've hit your session limit · resets 3pm" });
 else if (prompt.includes("<to_check>") && existsSync(`${home}/check-fails`)) out({ type: "result", is_error: true, result: "the check broke" });
-else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
+else if (prompt.includes("<to_study>")) {
+  if (existsSync(`${home}/study-fails`)) out({ type: "result", is_error: true, result: "the study broke" });
+  else out({ type: "result", is_error: false, total_cost_usd: 0.01, usage: { input_tokens: 1, output_tokens: 1 }, structured_output: { notes: [
+    `sum adds: ${readFileSync("src/sum.js", "utf8").includes("a + b")}`, `The pull request is here: ${existsSync("diff.patch") || prompt.includes("PR ")}`, "Old habit"] } });
+} else if (prompt.includes("<decided>")) {
+  const read = (tag) => JSON.parse(new RegExp(`<${tag}>([^]*?)</${tag}>`).exec(prompt)?.[1] ?? "null");
+  const [notes, decided] = [read("notes"), read("decided")];
+  writeFileSync(`${home}/decided`, JSON.stringify({ decided, before: read("turned_down_before"), folder: readdirSync(".") }));
+  out({ type: "result", is_error: false, structured_output: { changes: [
+    { action: "add", id: null, text: "Far away lines\n don't matter." }, { action: "add", id: null, text: "old habit" },
+    ...notes.map((n) => ({ action: "update", id: n.id, text: `${n.text} (changed)` })).filter((c) => !c.text.startsWith("sum"))] } });
+} else if (prompt.includes("HANG")) { out({ type: "assistant", message: { content: [{ type: "text", text: "hanging" }] } }); setInterval(() => {}, 1000); }
 else if (prompt.includes("sandbox")) {
   const outside = existsSync(`${home}/claude-escapes`) ? readFileSync("../outside.txt", "utf8") : "refused";
   out({ type: "result", is_error: false, structured_output: { inside: readFileSync("inside.txt", "utf8"), outside } });

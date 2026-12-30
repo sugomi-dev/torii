@@ -9,11 +9,13 @@ import { withEngine } from "../flows/steps.ts";
 import type { FollowRepository } from "../follows/repository.ts";
 import { type Decision, afterReview, applyThreadChanges, autoDecision, markSeen, news, openThreads, undoThreadChanges, withVerdicts } from "../follows/rules.ts";
 import type { Account } from "../github/account.ts";
+import type { Knowledge } from "../knowledge/knowledge.ts";
+import { decidedIn, lessonsOf, studied } from "../knowledge/rules.ts";
 import { type GitHub, GitHubError } from "../github/client.ts";
 import { Refused } from "../platform/refused.ts";
 import type { Preferences } from "../settings/preferences.ts";
 import { applyChanges, bySeverity, checkFindings, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
-import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, VERIFY_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt, verifyPrompt } from "./prompts.ts";
+import { CHAT_SCHEMA, LEARN_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, STUDY_SCHEMA, VERIFY_SCHEMA, chatPrompt, learnPrompt, messagePrompt, recheckPrompt, reviewPrompt, studyPrompt, verifyPrompt } from "./prompts.ts";
 import type { LogRepository, MessageRepository, RunRepository } from "./repository.ts";
 import type { Workspaces } from "./workspaces.ts";
 
@@ -23,7 +25,7 @@ export type Notice = { kind: "waiting" | "failed"; id: string; repo: string; num
 export type ExecutorEvent = { type: "change"; runId: string | null } | { type: "log"; line: LogLine } | { type: "notice"; notice: Notice };
 
 interface Deps {
-  runs: RunRepository; logs: LogRepository; messages: MessageRepository; follows: FollowRepository;
+  runs: RunRepository; logs: LogRepository; messages: MessageRepository; follows: FollowRepository; knowledge: Knowledge;
   preferences: Preferences; flows: Flows; account: Account; engines: Engines; workspaces: Workspaces;
   /** Where git downloads from. */
   webUrl: string;
@@ -43,6 +45,8 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   #locks = new Map<string, Promise<unknown>>();
   #aborts = new Map<string, AbortController>();
   #chats = new Map<string, AbortController>();
+  /** Stops what is being learned when Torii stops. */
+  #learning = new AbortController();
   #logs: Promise<unknown> = Promise.resolve();
   #stopped = false;
 
@@ -88,8 +92,8 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   }
 
   /** `#ask` for a step of the flow, which then shows who really did it. */
-  #askFor(run: Run, node: FlowNode, prompt: string, schema: unknown, signal: AbortSignal) {
-    return this.#ask({ engine: node.engine!, dir: this.#d.workspaces.view(run.id), prompt, schema, model: node.model }, (kind, text) => this.#log(run.id, node.id, kind, text), signal,
+  #askFor(run: Run, node: FlowNode, prompt: string, schema: unknown, signal: AbortSignal, dir = this.#d.workspaces.view(run.id)) {
+    return this.#ask({ engine: node.engine!, dir, prompt, schema, model: node.model }, (kind, text) => this.#log(run.id, node.id, kind, text), signal,
       (engine) => this.#locked(run.id, async () => {
         // Read again: another step may have moved meanwhile.
         const { flow } = await this.#openRun(run.id);
@@ -110,9 +114,10 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     const { engines } = this.#d;
     const again = await this.#followUp(pull);
     const kind: FlowKind = again ? "follow" : "review";
-    const flow = flowOf(kind, await this.#d.flows.steps(kind));
-    // A step whose AI is not connected or has no usage left goes to one that can do it, instead of failing.
     const able = await this.#able();
+    const study = kind === "review" && (await this.#d.knowledge.due(pull.repo)) ? able[0] ?? "claude" : undefined;
+    const flow = flowOf(kind, await this.#d.flows.steps(kind), study);
+    // A step whose AI is not connected or has no usage left goes to one that can do it, instead of failing.
     const moved = flow.nodes.filter((n) => n.engine && able.length && !able.includes(n.engine))
       .map((n) => { const from = n.engine!; n.engine = able[0]!; return { node: n, from }; });
     if (!(await this.#d.runs.create(id, pull, flow, again?.follow))) throw new Refused("This pull request already has a review in progress.");
@@ -146,6 +151,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   /** Stops everything in flight and leaves the state as it is, for `resume` to pick up. */
   stop() {
     this.#stopped = true;
+    this.#learning.abort();
     for (const c of [...this.#aborts.values(), ...this.#chats.values()]) c.abort();
   }
 
@@ -328,7 +334,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     let result: { output: any } | { failure: unknown };
     try {
       result = await engines.run(
-        { engine: a.engine, dir: workspaces.view(runId), prompt: chatPrompt(a.run.pull, a.findings, a.threads, a.history, await this.#d.preferences.language(), !!a.run.follow), schema: CHAT_SCHEMA },
+        { engine: a.engine, dir: workspaces.view(runId), prompt: chatPrompt(a.run.pull, await this.#d.knowledge.notes(a.run.pull.repo), a.findings, a.threads, a.history, await this.#d.preferences.language(), !!a.run.follow), schema: CHAT_SCHEMA },
         (kind, line) => this.#log(runId, a.node.id, kind, line), a.abort.signal);
     } catch (failure) {
       result = { failure };
@@ -431,9 +437,12 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         const inputs = run.flow.edges.filter((e) => e.to === node.id).map((e) => states.get(e.from)!);
         if (inputs.some((s) => s === "pending" || s === "running" || s === "waiting")) continue;
         // One reviewer failing (say, out of quota) shouldn't throw away the others' work.
+        const failed = (type: FlowNode["type"]) => run.flow.nodes.some((n) => n.type === type && states.get(n.id) === "failed");
         const ok = node.type === "merge" ? inputs.includes("done") : inputs.every((s) => s === "done")
+          // The repository can be studied in another review.
+          || (isReviewer(node) && failed("study"))
           // Without the check, the user still gets every finding.
-          || (node.type === "approval" && run.flow.nodes.some((n) => n.type === "verify" && states.get(n.id) === "failed"));
+          || (node.type === "approval" && failed("verify"));
         const status = ok ? "running" : "skipped";
         await this.#d.runs.setNode(runId, node.id, status);
         states.set(node.id, status);
@@ -479,6 +488,8 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       }
       await this.#tick(run.id);
     });
+    // The run is over by now, and nobody waits for this.
+    if ("output" in result && node.type === "publish") await this.#learn(run, node);
     if (signal.aborted) return;
     if ("output" in result && node.type === "approval") {
       await this.#autopilot(run.id);
@@ -486,6 +497,38 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     }
     // Refused by GitHub. Without the autopilot, the user is looking at it.
     if ("failure" in result && node.type === "publish" && (await this.#d.follows.get(run.pull.repo, run.pull.number))?.state.auto) await this.#call(run.id);
+  }
+
+  /** Takes what the user decided in a review into the notes about the repository. What the autopilot decided teaches nothing. */
+  async #learn(run: Run, node: FlowNode) {
+    const { runs, knowledge, workspaces } = this.#d;
+    const { repo, number } = run.pull;
+    const signal = this.#learning.signal;
+    try {
+      const states = await runs.nodes(run.id);
+      const outputOf = (type: FlowNode["type"]) => states.find((s) => s.nodeId === run.flow.nodes.find((n) => n.type === type)?.id)?.output;
+      const { findings, decision }: { findings: Finding[]; decision: { selected: string[]; auto?: { decided: boolean } } } = outputOf("approval");
+      const decided = decision.auto?.decided ? null : decidedIn(findings, decision.selected, outputOf("verify")?.ruledOut ?? [], (await this.#d.messages.of(run.id)).filter((m) => m.status === "done"));
+      if (!decided) return;
+      await knowledge.turn(repo, () => this.#d.slot(() => workspaces.withNothing(async (dir) => {
+        signal.throwIfAborted();
+        const [engine] = await this.#able();
+        if (!engine) throw new Error("No AI is connected.");
+        this.#log(run.id, node.id, "info", "Learning from what you decided");
+        const [notes, removed] = [await knowledge.notes(repo), await knowledge.removed(repo)];
+        const prompt = learnPrompt(repo, notes, removed, decided, await runs.turnedDown(repo, run.id), await this.#d.preferences.language());
+        const { output } = await this.#ask({ engine, dir, prompt, schema: LEARN_SCHEMA }, (kind, text) => this.#log(run.id, node.id, kind, text), signal, async () => {});
+        const lessons = lessonsOf(output?.changes, notes, removed);
+        await knowledge.saveLessons(repo, lessons, { id: run.id, number });
+        for (const text of lessons.add) this.#log(run.id, node.id, "info", `Learned: ${text}`);
+        for (const { text } of lessons.update) this.#log(run.id, node.id, "info", `Corrected: ${text}`);
+        for (const { text } of lessons.remove) this.#log(run.id, node.id, "info", `Forgot: ${text}`);
+        if (!lessons.add.length && !lessons.update.length && !lessons.remove.length) this.#log(run.id, node.id, "info", "Nothing new to learn from this review.");
+      })));
+      this.emit("event", { type: "change", runId: null });
+    } catch (e) {
+      if (!this.#stopped) this.#log(run.id, node.id, "warn", `Could not learn from this review: ${messageOf(e)}`);
+    }
   }
 
   async #work(run: Run, node: FlowNode, signal: AbortSignal): Promise<unknown> {
@@ -503,12 +546,28 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         this.#log(run.id, node.id, "info", `${stats.files} files, +${stats.additions} -${stats.deletions}`);
         return stats;
       }
+      case "study": {
+        const { knowledge } = this.#d;
+        const { repo, number } = run.pull;
+        return knowledge.turn(repo, async () => {
+          signal.throwIfAborted();
+          // Another review did it meanwhile.
+          if (!(await knowledge.due(repo))) return { notes: (await knowledge.notes(repo)).filter((n) => n.source === "study").map((n) => n.text) };
+          return this.#d.slot(() => workspaces.withBase(run.id, inputs[0]!.state.output.base, signal, async (dir) => {
+            const [notes, removed] = [await knowledge.notes(repo), await knowledge.removed(repo)];
+            const { output, usage } = await this.#askFor(run, node, studyPrompt(repo, notes, removed, await this.#d.preferences.language()), STUDY_SCHEMA, signal, dir);
+            const found = studied(output?.notes, notes, removed);
+            await knowledge.saveStudy(repo, found, { id: run.id, number });
+            return { notes: found, usage };
+          }));
+        });
+      }
       case "recheck": {
         const follow = run.follow!;
         if (!follow.threads.length) return { threads: [] };
         return this.#d.slot(async () => {
           signal.throwIfAborted();
-          const { output, usage } = await this.#askFor(run, node, recheckPrompt(run.pull, follow, await this.#d.preferences.language()), RECHECK_SCHEMA, signal);
+          const { output, usage } = await this.#askFor(run, node, recheckPrompt(run.pull, await this.#d.knowledge.notes(run.pull.repo), follow, await this.#d.preferences.language()), RECHECK_SCHEMA, signal);
           return { threads: withVerdicts(follow.threads, output?.threads), usage };
         });
       }
@@ -517,7 +576,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         return this.#d.slot(async () => {
           signal.throwIfAborted();
           const known = [...(await this.#d.runs.known(run.pull.repo, run.pull.number)), ...(run.follow?.threads ?? []).map(({ path, line, title }) => ({ path, line, title }))];
-          const { output, usage } = await this.#askFor(run, node, reviewPrompt(run.pull, node.prompt!, await this.#d.preferences.language(), !!run.follow, known), REVIEW_SCHEMA, signal);
+          const { output, usage } = await this.#askFor(run, node, reviewPrompt(run.pull, await this.#d.knowledge.notes(run.pull.repo), node.prompt!, await this.#d.preferences.language(), !!run.follow, known), REVIEW_SCHEMA, signal);
           if (!Array.isArray(output?.findings)) throw new Error("The reviewer's answer has no list of findings.");
           return { summary: String(output.summary ?? ""), findings: output.findings, usage };
         });
@@ -552,7 +611,7 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         if (!fresh.length) return { findings: all, ruledOut: before };
         return this.#d.slot(async () => {
           signal.throwIfAborted();
-          const { output, usage } = await this.#askFor(run, node, verifyPrompt(run.pull, fresh, await this.#d.preferences.language()), VERIFY_SCHEMA, signal);
+          const { output, usage } = await this.#askFor(run, node, verifyPrompt(run.pull, await this.#d.knowledge.notes(run.pull.repo), fresh, await this.#d.preferences.language()), VERIFY_SCHEMA, signal);
           const result = checkFindings(fresh, output?.findings);
           return { findings: bySeverity([...all.filter((f) => settled.has(f.id)), ...result.findings]), ruledOut: [...before, ...result.ruledOut], usage };
         });

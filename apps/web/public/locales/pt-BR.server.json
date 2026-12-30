@@ -74,5 +74,14 @@
   "This AI could read a file outside the folder of the review. Don't use it with code you don't trust.": "Esta IA conseguiu ler um arquivo fora da pasta da review. Não use com código em que você não confia.",
   "The AI answered, but could not read the code. Try again.": "A IA respondeu, mas não conseguiu ler o código. Tente de novo.",
   "The account of gh can't see this pull request.": "A conta do gh não enxerga este pull request.",
-  "Could not start {{name}}: {{reason}}": "Não foi possível iniciar o {{name}}: {{reason}}"
+  "Could not start {{name}}: {{reason}}": "Não foi possível iniciar o {{name}}: {{reason}}",
+  "Study the repository": "Estudar o repositório",
+  "The AI's answer has no list of notes.": "A resposta da IA não tem uma lista de anotações.",
+  "There are too many notes. Remove one first.": "Há anotações demais. Remova uma primeiro.",
+  "Learning from what you decided": "Aprendendo com o que você decidiu",
+  "Learned: {{note}}": "Aprendeu: {{note}}",
+  "Corrected: {{note}}": "Corrigiu: {{note}}",
+  "Forgot: {{note}}": "Esqueceu: {{note}}",
+  "Nothing new to learn from this review.": "Nada novo a aprender com esta review.",
+  "Could not learn from this review: {{reason}}": "Não foi possível aprender com esta review: {{reason}}"
 }
