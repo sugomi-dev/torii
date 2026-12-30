@@ -20,7 +20,7 @@ const same = (a: string, b: string) => { const [x, y] = [Buffer.from(a), Buffer.
  * the browser, so it only answers who came through a link made with the key in the user's folder.
  */
 export async function createApp(config: Config) {
-  const { db, close } = await openDatabase(`${config.dataDir}/database`, config.migrationsDir);
+  const { db, close } = await openDatabase(`${config.dataDir}/torii.db`, config.migrationsDir);
   const torii = new Torii(repositoriesOf(db), config);
 
   const panel = new URL(config.url);

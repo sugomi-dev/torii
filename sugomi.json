@@ -275,7 +275,7 @@
           "apps/server/src/*/drizzle-repository.ts"
         ],
         "packages": [
-          "@electric-sql/pglite",
+          "node:sqlite",
           "drizzle-orm"
         ],
         "decision": "repositories",

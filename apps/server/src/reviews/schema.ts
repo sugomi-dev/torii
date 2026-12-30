@@ -1,27 +1,28 @@
 import type { Change, ChatMessage, Flow, FollowUp, LogLine, NodeStatus, Pull, RunStatus } from "@torii/shared";
 import { sql } from "drizzle-orm";
-import { bigint, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { foreignJson, foreignText } from "../platform/columns.ts";
 
-const time = (name: string) => timestamp(name, { withTimezone: true });
+const time = (name: string) => integer(name, { mode: "timestamp_ms" });
+const now = () => new Date();
 
-export const runs = pgTable("runs", {
-  id: uuid().primaryKey(),
+export const runs = sqliteTable("runs", {
+  id: text().primaryKey(),
   repo: text().notNull(),
   number: integer().notNull(),
   pull: foreignJson<Pull>().notNull(),
   flow: foreignJson<Flow>().notNull(),
   follow: foreignJson<FollowUp>(),
   status: text().$type<RunStatus>().notNull(),
-  createdAt: time("created_at").notNull().defaultNow(),
+  createdAt: time("created_at").notNull().$defaultFn(now),
   finishedAt: time("finished_at"),
 }, (t) => [
-  index("runs_by_date").on(t.createdAt.desc().nullsFirst()),
+  index("runs_by_date").on(t.createdAt),
   uniqueIndex("one_open_run_per_pull").on(t.repo, t.number).where(sql`${t.status} IN ('running', 'waiting')`),
 ]);
 
-export const nodeStates = pgTable("node_states", {
-  runId: uuid("run_id").notNull(),
+export const nodeStates = sqliteTable("node_states", {
+  runId: text("run_id").notNull(),
   nodeId: text("node_id").notNull(),
   status: text().$type<NodeStatus>().notNull(),
   startedAt: time("started_at"),
@@ -33,11 +34,11 @@ export const nodeStates = pgTable("node_states", {
   foreignKey({ name: "node_states_run_id_fkey", columns: [t.runId], foreignColumns: [runs.id] }).onDelete("cascade"),
 ]);
 
-export const logs = pgTable("logs", {
-  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  runId: uuid("run_id").notNull(),
+export const logs = sqliteTable("logs", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  runId: text("run_id").notNull(),
   nodeId: text("node_id").notNull(),
-  at: time("at").notNull().defaultNow(),
+  at: time("at").notNull().$defaultFn(now),
   kind: text().$type<LogLine["kind"]>().notNull(),
   text: foreignText().notNull(),
 }, (t) => [
@@ -45,15 +46,15 @@ export const logs = pgTable("logs", {
   foreignKey({ name: "logs_run_id_fkey", columns: [t.runId], foreignColumns: [runs.id] }).onDelete("cascade"),
 ]);
 
-export const messages = pgTable("messages", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  runId: uuid("run_id").notNull(),
+export const messages = sqliteTable("messages", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  runId: text("run_id").notNull(),
   role: text().$type<ChatMessage["role"]>().notNull(),
   engine: text().$type<ChatMessage["engine"]>().notNull(),
   text: foreignText().notNull(),
   status: text().$type<ChatMessage["status"]>().notNull(),
-  createdAt: time("created_at").notNull().defaultNow(),
-  changes: foreignJson<Change[]>().notNull().default([]),
+  createdAt: time("created_at").notNull().$defaultFn(now),
+  changes: foreignJson<Change[]>().notNull().$defaultFn(() => []),
 }, (t) => [
   index("messages_by_run").on(t.runId, t.id),
   foreignKey({ name: "messages_run_id_fkey", columns: [t.runId], foreignColumns: [runs.id] }).onDelete("cascade"),

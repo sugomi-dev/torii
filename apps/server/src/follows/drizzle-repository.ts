@@ -17,7 +17,7 @@ export class DrizzleFollowRepository implements FollowRepository {
       .onConflictDoUpdate({ target: [follows.repo, follows.number], set: { runId, state } });
   }
   async patch(repo: string, number: number, patch: Partial<FollowState>) {
-    await this.#db.update(follows).set({ state: sql`${follows.state} || ${sql.param(patch, follows.state)}` }).where(this.#at(repo, number));
+    await this.#db.update(follows).set({ state: sql`json_patch(${follows.state}, ${sql.param(patch, follows.state)})` }).where(this.#at(repo, number));
   }
   async remove(repo: string, number: number) { await this.#db.delete(follows).where(this.#at(repo, number)); }
 }

@@ -1,12 +1,12 @@
-import { foreignKey, integer, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import { foreignKey, integer, sqliteTable, primaryKey, text } from "drizzle-orm/sqlite-core";
 import { foreignJson } from "../platform/columns.ts";
 import { runs } from "../reviews/schema.ts";
 import type { FollowState } from "./rules.ts";
 
-export const follows = pgTable("follows", {
+export const follows = sqliteTable("follows", {
   repo: text().notNull(),
   number: integer().notNull(),
-  runId: uuid("run_id").notNull(),
+  runId: text("run_id").notNull(),
   state: foreignJson<FollowState>().notNull(),
 }, (t) => [
   primaryKey({ name: "follows_pkey", columns: [t.repo, t.number] }),

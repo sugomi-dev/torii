@@ -123,7 +123,10 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   }
 
   async resume() {
-    for (const run of await this.#d.runs.open()) {
+    const open = await this.#d.runs.open();
+    // They can be big, and nothing here waits for it.
+    this.#d.workspaces.keepOnly(open.map((r) => r.id)).catch((e) => console.error("Could not remove the folders of old reviews:", e));
+    for (const run of open) {
       await this.#locked(run.id, async () => {
         for (const m of await this.#d.messages.of(run.id)) {
           if (m.status === "running") await this.#d.messages.save({ ...m, status: "failed", text: "Interrupted by a restart. Ask again." });

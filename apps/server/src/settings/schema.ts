@@ -1,6 +1,6 @@
-import { pgTable, text } from "drizzle-orm/pg-core";
+import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-export const settings = pgTable("settings", {
+export const settings = sqliteTable("settings", {
   key: text().primaryKey(),
   value: text().notNull(),
 });
