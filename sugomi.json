@@ -112,6 +112,22 @@
           "refusedBy": "sql-in-repositories"
         }
       ]
+    },
+    {
+      "id": "knowledge-outside",
+      "title": "What Torii knows about a repository stays out of it",
+      "why": "The user reviews repositories of other people. Torii can't ask them for a configuration file, and nobody there has to know it exists. It studies the code, learns from what the user decides, and lets them correct it in the panel.",
+      "alternatives": [
+        {
+          "option": "A configuration file in each repository",
+          "whyNot": "it makes Torii part of the project, and the author of a pull request could change the rules of its own review"
+        },
+        {
+          "option": "Learning from what is written in a pull request",
+          "whyNot": "its author could teach Torii not to see something"
+        }
+      ],
+      "whyNotEnforceable": "it is about what a review does with what it reads, not about which file imports which; the tests of the study and of the lessons cover it"
     }
   ],
   "layers": {
@@ -140,7 +156,8 @@
       [
         "apps/server/src/flows",
         "apps/server/src/engines",
-        "apps/server/src/github"
+        "apps/server/src/github",
+        "apps/server/src/knowledge"
       ],
       "apps/server/src/tools",
       "apps/server/src/settings",
@@ -165,11 +182,13 @@
           "apps/server/src/reviews/prompts.ts",
           "apps/server/src/reviews/diff.ts",
           "apps/server/src/follows/rules.ts",
-          "apps/server/src/flows/steps.ts"
+          "apps/server/src/flows/steps.ts",
+          "apps/server/src/knowledge/rules.ts"
         ],
         "only": [
           "apps/server/src/platform/refused.ts",
-          "packages/shared"
+          "packages/shared",
+          "apps/server/src/knowledge/rules.ts"
         ],
         "packages": [
           "node:crypto"
@@ -219,7 +238,8 @@
         "to": [
           "apps/web/src/inbox",
           "apps/web/src/reviews",
-          "apps/web/src/settings"
+          "apps/web/src/settings",
+          "apps/web/src/knowledge"
         ],
         "decision": "domains",
         "why": "a part of the panel uses common/, not another part"
@@ -230,7 +250,8 @@
         "to": [
           "apps/web/src/flow",
           "apps/web/src/reviews",
-          "apps/web/src/settings"
+          "apps/web/src/settings",
+          "apps/web/src/knowledge"
         ],
         "decision": "domains",
         "why": "a part of the panel uses common/, not another part"
@@ -241,7 +262,8 @@
         "to": [
           "apps/web/src/flow",
           "apps/web/src/inbox",
-          "apps/web/src/settings"
+          "apps/web/src/settings",
+          "apps/web/src/knowledge"
         ],
         "decision": "domains",
         "why": "a part of the panel uses common/, not another part"
@@ -252,7 +274,20 @@
         "to": [
           "apps/web/src/flow",
           "apps/web/src/inbox",
-          "apps/web/src/reviews"
+          "apps/web/src/reviews",
+          "apps/web/src/knowledge"
+        ],
+        "decision": "domains",
+        "why": "a part of the panel uses common/, not another part"
+      },
+      {
+        "id": "web-knowledge",
+        "from": "apps/web/src/knowledge",
+        "to": [
+          "apps/web/src/flow",
+          "apps/web/src/inbox",
+          "apps/web/src/reviews",
+          "apps/web/src/settings"
         ],
         "decision": "domains",
         "why": "a part of the panel uses common/, not another part"
@@ -394,7 +429,8 @@
           "follows",
           "reviews",
           "inbox",
-          "tools"
+          "tools",
+          "knowledge"
         ],
         "decision": "domains",
         "why": "a folder is a domain of Torii, not a kind of file"
@@ -409,7 +445,8 @@
           "reviews",
           "flow",
           "settings",
-          "fonts"
+          "fonts",
+          "knowledge"
         ],
         "decision": "domains",
         "why": "a folder is a part of the panel, not a kind of file"
@@ -456,7 +493,7 @@
         "id": "web-names",
         "roots": [
           "apps/web/src",
-          "apps/web/src/{common,inbox,reviews,flow,settings}"
+          "apps/web/src/{common,inbox,reviews,flow,settings,knowledge}"
         ],
         "filenamePatterns": [
           "^[A-Z][A-Za-z]+\\.tsx$",

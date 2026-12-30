@@ -1,6 +1,7 @@
 import { on } from "node:events";
 import { authed, t } from "./api/trpc.ts";
 import { flowRouter } from "./flows/router.ts";
+import { knowledgeRouter } from "./knowledge/router.ts";
 import type { ExecutorEvent } from "./reviews/executor.ts";
 import { chatRouter, runRouter } from "./reviews/router.ts";
 import { settingsRouter } from "./settings/router.ts";
@@ -36,6 +37,7 @@ export const router = t.router({
   run: runRouter,
   chat: chatRouter,
   flow: flowRouter,
+  knowledge: knowledgeRouter,
   tools: toolsRouter,
   settings: settingsRouter,
 

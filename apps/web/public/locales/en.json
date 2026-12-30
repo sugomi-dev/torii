@@ -350,5 +350,33 @@
     "restore": "Bring it back",
     "allOut": "The check ruled out everything the reviewers found.",
     "failed": "The check failed, so what was not checked is in the list as it was found."
+  },
+  "knowledge": {
+    "title": "Repositories",
+    "about": "Torii studies each repository in its first review, and learns from what you decide in the next ones. All of it stays on this computer: nothing is written in the repository.",
+    "none": "Nothing yet. The first review of a repository fills this in.",
+    "count_zero": "0 notes",
+    "count_one": "{{count}} note",
+    "count_other": "{{count}} notes",
+    "all": "All repositories",
+    "useOf": "The AIs get these notes in every review of this repository. Fix what is wrong: what you write or remove, Torii doesn't change back.",
+    "studied": "Code studied on {{when}}.",
+    "due": "The next first review of a pull request studies the code.",
+    "studyAgain": "Study the code again",
+    "from": {
+      "study": "From the code, in",
+      "review": "From your decision in",
+      "user": "Written by you"
+    },
+    "edit": "Edit",
+    "remove": "Remove",
+    "save": "Save",
+    "cancel": "Cancel",
+    "add": "Add",
+    "teach": "Teach something",
+    "example": "Migrations are reviewed by another team: don't report them.",
+    "link": "What Torii knows about this repository",
+    "step": "Torii read the main code of the repository, without this pull request, to know how the project works. It does this in the first review, and again after a month.",
+    "seeOrFix": "See or correct the notes"
   }
 }

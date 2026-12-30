@@ -46,6 +46,12 @@ export function StepPanel({ detail, nodeId, engines, act }: { detail: RunDetail;
       </p>
       {state.error && <p className="error">{tr(state.error)}</p>}
       {node.type === "publish" && o?.url && <p><a href={o.url} target="_blank" rel="noreferrer">{t("common.openOnGitHub")}</a></p>}
+      {node.type === "study" && (
+        <div className="results">
+          <p>{t("knowledge.step")} <a href={`#repos/${detail.run.pull.repo}`}>{t("knowledge.seeOrFix")}</a></p>
+          {o && <ul className="notes">{o.notes.map((text: string) => <li key={text}>{text}</li>)}</ul>}
+        </div>
+      )}
       {node.type === "review" && o && (
         <div className="results">
           <p>{tr(o.summary)}</p>

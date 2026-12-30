@@ -7,6 +7,7 @@ import { locale, tr } from "./common/i18n.ts";
 import { Logo } from "./common/Logo.tsx";
 import { FlowPage } from "./flow/FlowPage.tsx";
 import { Home } from "./inbox/Home.tsx";
+import { Repositories } from "./knowledge/Repositories.tsx";
 import { RunView } from "./reviews/RunView.tsx";
 import { Settings } from "./settings/Settings.tsx";
 
@@ -42,6 +43,7 @@ export function App() {
   const limited = ENGINES.filter((e) => state.engines[e].limited);
   const settings = id === "settings";
   const flow = id === "flow";
+  const repos = id === "repos" || !!id?.startsWith("repos/");
   const review = id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
   const todo = [
     ...(["git", "gh"] as const).map((n) => !state.tools[n].ready && t("common.toolMissing", { name: n })),
@@ -56,6 +58,7 @@ export function App() {
           {used.map((e) => <span key={e} className="small"><i className={`dot ${state.engines[e].limited ? "waiting" : state.engines[e].ready ? "done" : "failed"}`} />{state.engines[e].limited ? t("common.noUsage", { name: ENGINE_NAME[e] }) : ENGINE_NAME[e]}{state.engines[e].ready ? "" : `: ${tr(state.engines[e].detail).toLowerCase()}`}</span>)}
           <span className="small soft">{state.login}</span>
           <a className="button quiet" href="#flow" aria-current={flow ? "page" : undefined}>{t("flow.title")}</a>
+          <a className="button quiet" href="#repos" aria-current={repos ? "page" : undefined}>{t("knowledge.title")}</a>
           <a className="button quiet" href="#settings" aria-current={settings ? "page" : undefined}>{t("settings.title")}</a>
         </div>
       </header>
@@ -79,6 +82,7 @@ export function App() {
         {!settings && todo && (state.runs.length > 0 || id) && <p className="setup">{todo} <a href="#settings">{t("common.openSettings")}</a></p>}
         {settings ? <Settings state={state} act={act} />
           : flow ? <FlowPage state={state} act={act} />
+          : repos ? <Repositories repo={id!.slice("repos/".length) || null} act={act} />
           : review ? <RunView key={review} id={review} state={state} act={act} start={start} />
           : <Home state={state} act={act} />}
       </div>

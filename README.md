@@ -43,6 +43,13 @@ Torii works while it is running. When it starts, it catches up with what was ask
 4. **It follows up.** When the author answers or pushes, every open finding is checked again: fixed, not a problem,
    accepted or still open. Torii drafts the answers.
 
+## It gets to know your repositories
+
+In the first review of a repository, an AI studies its main code: how it is organized, its conventions, how it is tested. The next reviews start from
+those notes, and change them with what you turn down and what you explain. **Repositories** shows everything Torii learned and where it came from. What you correct stays as you wrote it.
+
+All of it is on your computer. The repository needs no configuration file, and nobody there has to know about Torii.
+
 ## Argue with the review
 
 Ask why something is a problem, or ask for a change: *"put them in Portuguese and make f3 low"*. The list changes as you talk, every

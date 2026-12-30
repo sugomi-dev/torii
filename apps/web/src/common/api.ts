@@ -45,6 +45,7 @@ export function useServerEvents(active: boolean) {
           return;
         }
         void queryClient.invalidateQueries(trpc.state.queryFilter());
+        if (!event.runId) void queryClient.invalidateQueries(trpc.knowledge.pathFilter());
         if (event.runId) void queryClient.invalidateQueries(trpc.run.get.queryFilter({ id: event.runId }));
       },
     });
@@ -54,6 +55,8 @@ export function useServerEvents(active: boolean) {
 
 export const refreshState = () => queryClient.invalidateQueries(trpc.state.queryFilter());
 export const useAppState = () => useQuery(trpc.state.queryOptions());
+export const useRepositories = () => useQuery(trpc.knowledge.repos.queryOptions()).data;
+export const useKnowledge = (repo: string) => useQuery(trpc.knowledge.about.queryOptions({ repo })).data;
 export const useRun = (id: string) => useQuery(trpc.run.get.queryOptions({ id }));
 /** Whether the author did something after this round started. Asks GitHub, so only while it matters. */
 export const useStale = (id: string, waiting: boolean) => useQuery(trpc.run.stale.queryOptions({ id }, { enabled: waiting, staleTime: 30_000, refetchInterval: 60_000 })).data === true && waiting;

@@ -51,7 +51,20 @@ export interface Finding {
 /** A finding that the check says is not a real problem. The user can bring it back. */
 export interface RuledOut extends Finding { reason: string }
 
-export type NodeType = "checkout" | "review" | "recheck" | "merge" | "verify" | "approval" | "publish";
+/** study: read in the code. review: learned from what the user decided. user: written or corrected by the user, so only they change it. */
+export type NoteSource = "study" | "review" | "user";
+/** Something Torii knows about a repository. */
+export interface Note {
+  id: number;
+  text: string;
+  source: NoteSource;
+  /** The review it came from. */
+  from: { id: string; number: number } | null;
+  at: number;
+}
+export const NOTE_LIMITS = { notes: 40, text: 400 };
+
+export type NodeType = "checkout" | "study" | "review" | "recheck" | "merge" | "verify" | "approval" | "publish";
 
 export interface FlowNode {
   id: string;

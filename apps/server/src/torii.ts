@@ -4,6 +4,7 @@ import { Slots } from "./engines/slots.ts";
 import { Flows } from "./flows/flows.ts";
 import { Account } from "./github/account.ts";
 import { Poller } from "./inbox/poller.ts";
+import { Knowledge } from "./knowledge/knowledge.ts";
 import type { Config } from "./platform/config.ts";
 import { Refused } from "./platform/refused.ts";
 import type { Repositories } from "./repositories.ts";
@@ -17,6 +18,7 @@ export class Torii {
   readonly data: Repositories;
   readonly preferences: Preferences;
   readonly flows: Flows;
+  readonly knowledge: Knowledge;
   readonly tools: Tools;
   readonly account: Account;
   readonly engines: Engines;
@@ -30,12 +32,13 @@ export class Torii {
     this.#workspacesDir = config.workspacesDir;
     this.preferences = new Preferences(settings);
     this.flows = new Flows(settings);
+    this.knowledge = new Knowledge(data.knowledge);
     this.tools = new Tools(settings, () => { this.account.forget(); this.engines.forgetLimits(); this.changed(); });
     this.account = new Account(this.tools, config.github.apiUrl);
     this.engines = new Engines(this.tools, config.reviewTimeoutMs);
     const slots = new Slots(config.maxReviews);
     this.executor = new Executor({
-      runs, logs, messages, follows, preferences: this.preferences, flows: this.flows, account: this.account, engines: this.engines,
+      runs, logs, messages, follows, knowledge: this.knowledge, preferences: this.preferences, flows: this.flows, account: this.account, engines: this.engines,
       workspaces: new Workspaces(config.workspacesDir, async () => (await this.tools.program("git")).path), webUrl: config.github.webUrl, slot: (work) => slots.use(work),
     });
     this.executor.setMaxListeners(0);

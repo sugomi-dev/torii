@@ -62,7 +62,8 @@ const fake = createServer(async (req, res) => {
     for (const c of review.comments) github.threads.push({ id: `T${github.threads.length + 1}`, number: n, path: c.path, line: c.line, isResolved: false, resolvedBy: null, comments: { nodes: [say(viewer, c.body)] } });
     return send({ html_url: "https://x/review" });
   }
-  return send({ closed_at: null, merged_at: null, ...github.ended[n], title: `PR ${n}`, body: github.bodies[n] ?? "", html_url: "https://x", user: { login: github.authors[n] ?? "ana" }, head: { sha: github.heads[n] ?? sha.head }, base: { sha: sha.base } });
+  const base = url.pathname.startsWith("/repos/newer/") ? { repo: { full_name: "newer/app" } } : {};
+  return send({ closed_at: null, merged_at: null, ...github.ended[n], title: `PR ${n}`, body: github.bodies[n] ?? "", html_url: "https://x", user: { login: github.authors[n] ?? "ana" }, head: { sha: github.heads[n] ?? sha.head }, base: { sha: sha.base, ...base } });
 });
 
 let config: Config;
@@ -680,4 +681,84 @@ test("the model of the settings is used, and requests to a team only when the us
   await torii.torii.poller.poll();
   assert.match(github.searched, / review-requested:@me/);
   await api.settings.setTeams.mutate({ on: false });
+});
+
+test("a repository is studied once, without the pull request, and its notes reach the reviewers", async () => {
+  const REPO = "acme/app";
+  const about = () => api.knowledge.about.query({ repo: REPO });
+  const texts = async () => (await about()).notes.map((n) => `${n.source}: ${n.text}`);
+  const given = () => JSON.parse(readFileSync(join(home, "claude-notes"), "utf8")).map((n: any) => `${n.from}: ${n.note}`);
+  // Earlier tests already studied it, and taught something.
+  for (const { id } of (await about()).notes) await api.knowledge.remove.mutate({ id });
+  await api.knowledge.studyAgain.mutate({ repo: REPO });
+  assert.equal((await about()).due, true);
+
+  const id = await request(301);
+  const d = await reach(id, "waiting");
+  const study = d.nodes.find((n: any) => n.nodeId === "study")!;
+  assert.deepEqual(d.run.flow.nodes.slice(0, 3).map((n: any) => n.id), ["checkout", "study", "bugs"]);
+  assert.equal(study.status, "done");
+  assert.ok(!study.output.notes.includes("sum adds: true"), "what the user removed doesn't come back");
+  for (const { id } of (await about()).notes) await api.knowledge.remove.mutate({ id });
+  assert.equal(existsSync(join(config.workspacesDir, id, "study")), false);
+
+  await api.knowledge.add.mutate({ repo: REPO, text: " Mine,\n as it is. " });
+  const mine = (await about()).notes[0]!;
+  assert.deepEqual([mine.text, mine.source, mine.from], ["Mine, as it is.", "user", null]);
+  assert.equal(await outcome(api.knowledge.add.mutate({ repo: REPO, text: "  " })), "BAD_REQUEST");
+  assert.equal(await outcome(api.knowledge.about.query({ repo: "../etc" })), "BAD_REQUEST");
+
+  const again = await reach(await request(302), "waiting");
+  assert.ok(!again.run.flow.nodes.some((n: any) => n.type === "study"), "once is enough");
+  assert.deepEqual(given(), ["the reviewer: Mine, as it is."]);
+  assert.deepEqual(await texts(), ["user: Mine, as it is."]);
+});
+
+test("what the user decides teaches, what they wrote stays, and publishing all teaches nothing", async () => {
+  const REPO = "newer/app";
+  execFileSync("git", ["clone", "-q", "--bare", join(dir, "acme/app.git"), join(dir, `${REPO}.git`)]);
+  execFileSync("git", [`--git-dir=${join(dir, `${REPO}.git`)}`, "config", "uploadpack.allowAnySHA1InWant", "true"]);
+  const review = async (number: number, selected: string[]) => {
+    const { id } = await api.run.startLink.mutate({ link: `https://github.com/${REPO}/pull/${number}` });
+    const d = await reach(id, "waiting");
+    await api.run.approve.mutate({ id, event: "COMMENT", body: "Hi", selected });
+    await reach(id, "done");
+    return d;
+  };
+  const texts = async () => (await api.knowledge.about.query({ repo: REPO })).notes.map((n) => `${n.source}: ${n.text}`);
+  const decided = () => JSON.parse(readFileSync(join(home, "decided"), "utf8"));
+
+  const first = await review(311, ["f1"]);
+  assert.deepEqual(first.nodes.find((n: any) => n.nodeId === "study")!.output.notes, ["sum adds: true", "The pull request is here: false", "Old habit"], "it reads the code before the change, and nothing of the pull request");
+  await until("lesson", async () => (await texts()).includes("review: Far away lines don't matter."));
+  assert.deepEqual(decided(), { decided: { published: [{ path: "sum.js", severity: "high", title: "Subtracts instead of adding" }], turnedDown: [{ path: "sum.js", severity: "low", title: "Far away" }], broughtBack: [], conversation: [] }, before: null, folder: [] });
+  assert.deepEqual(await texts(), ["study: sum adds: true", "review: The pull request is here: false (changed)", "review: Old habit (changed)", "review: Far away lines don't matter."]);
+  const logs = await api.run.logs.query({ id: first.run.id, node: "publish" });
+  assert.ok(logs.some((l) => l.text === "Learned: Far away lines don't matter."));
+
+  // One corrected by the user is theirs from then on.
+  const old = (await api.knowledge.about.query({ repo: REPO })).notes.find((n) => n.text.startsWith("Old"))!;
+  await api.knowledge.edit.mutate({ id: old.id, text: "New habit" });
+  rmSync(join(home, "decided"));
+  await review(312, ["f1", "f2"]);
+  await review(313, []);
+  await until("lesson", async () => existsSync(join(home, "decided")) && (await api.run.logs.query({ id: (await torii.torii.data.runs.list())[0]!.id, node: "publish" })).some((l) => l.text.startsWith("Corrected")));
+  assert.deepEqual(decided().before, ["Far away"], "it knows what was turned down before");
+  assert.equal(decided().decided.published.length, 0, "the review where everything was published taught nothing");
+  assert.ok((await texts()).includes("user: New habit"));
+  assert.deepEqual(readdirSync(config.workspacesDir).filter((n) => n.startsWith("learn-")), []);
+  assert.ok((await api.knowledge.repos.query()).some((r) => r.repo === REPO && r.notes === 5));
+});
+
+test("a study that fails doesn't stop the review, and is tried again in the next one", async () => {
+  await api.knowledge.studyAgain.mutate({ repo: "acme/app" });
+  writeFileSync(join(home, "study-fails"), "");
+  const d = await reach(await request(321), "waiting");
+  assert.deepEqual(["study", "bugs", "security"].map((id) => d.nodes.find((n: any) => n.nodeId === id)!.status), ["failed", "done", "done"]);
+  assert.deepEqual(d.nodes.find((n: any) => n.nodeId === "merge")!.output.missing, []);
+  rmSync(join(home, "study-fails"));
+  // Two at once study it once.
+  const both = await Promise.all((await Promise.all([request(322), request(323)])).map((id) => reach(id, "waiting")));
+  for (const r of both) assert.equal(r.nodes.find((n: any) => n.nodeId === "study")!.status, "done");
+  assert.equal((await api.knowledge.about.query({ repo: "acme/app" })).due, false);
 });

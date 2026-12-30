@@ -17,7 +17,8 @@ const EVENTS: ReviewEvent[] = ["REQUEST_CHANGES", "COMMENT", "APPROVE"];
 export function canRunAgain({ run, nodes }: RunDetail, nodeId: string) {
   const status = (id: string) => nodes.find((n) => n.nodeId === id)?.status;
   const merge = run.flow.nodes.find((n) => n.type === "merge")!;
-  return run.flow.nodes.find((n) => n.id === nodeId)?.engine && ["done", "failed"].includes(status(nodeId)!)
+  const node = run.flow.nodes.find((n) => n.id === nodeId);
+  return node?.engine && node.type !== "study" && ["done", "failed"].includes(status(nodeId)!)
     && (run.status === "waiting" || (run.status === "running" && status(merge.id) === "pending"));
 }
 

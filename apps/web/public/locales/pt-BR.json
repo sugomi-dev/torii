@@ -350,5 +350,33 @@
     "restore": "Trazer de volta",
     "allOut": "A conferência descartou tudo o que os revisores encontraram.",
     "failed": "A conferência falhou, então o que não foi conferido está na lista como foi encontrado."
+  },
+  "knowledge": {
+    "title": "Repositórios",
+    "about": "O Torii estuda cada repositório na primeira review e aprende com o que você decide nas seguintes. Tudo fica neste computador: nada é escrito no repositório.",
+    "none": "Nada ainda. A primeira review de um repositório preenche isto.",
+    "count_zero": "0 anotações",
+    "count_one": "{{count}} anotação",
+    "count_other": "{{count}} anotações",
+    "all": "Todos os repositórios",
+    "useOf": "As IAs recebem estas anotações em toda review deste repositório. Corrija o que estiver errado: o que você escreve ou remove, o Torii não muda de volta.",
+    "studied": "Código estudado em {{when}}.",
+    "due": "A próxima primeira review de uma PR vai estudar o código.",
+    "studyAgain": "Estudar o código de novo",
+    "from": {
+      "study": "Do código, em",
+      "review": "Da sua decisão em",
+      "user": "Escrita por você"
+    },
+    "edit": "Editar",
+    "remove": "Remover",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "add": "Adicionar",
+    "teach": "Ensinar algo",
+    "example": "As migrations são revisadas por outro time: não aponte.",
+    "link": "O que o Torii sabe deste repositório",
+    "step": "O Torii leu o código principal do repositório, sem esta PR, para saber como o projeto funciona. Ele faz isso na primeira review, e de novo depois de um mês.",
+    "seeOrFix": "Ver ou corrigir as anotações"
   }
 }

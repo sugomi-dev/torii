@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Pull } from "@torii/shared";
@@ -29,11 +29,46 @@ export class Workspaces {
   /** Removes the folders of every other review: one that is not open anymore, or that is not in the database. */
   async keepOnly(runIds: string[]) {
     // Only the names Torii gives.
-    const own = /^(test-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    const own = /^((test-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|learn-\w{6})$/;
     const left = (await readdir(this.#root)).filter((name) => own.test(name) && !runIds.includes(name));
     await Promise.all(left.map((name) => this.remove(name)));
   }
   async diff(runId: string): Promise<ParsedDiff> { return parseDiff(await readFile(join(this.dir(runId), "raw.diff"), "utf8")); }
+
+  /** Git with the settings and the folders of a run, and nothing of the user. */
+  async #in(runId: string, signal: AbortSignal, config: Record<string, string> = {}) {
+    const dir = this.dir(runId);
+    const entries = Object.entries(config);
+    const env = {
+      PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_COUNT: String(entries.length),
+      ...Object.fromEntries(entries.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${i}`, key], [`GIT_CONFIG_VALUE_${i}`, value]])),
+    };
+    const program = await this.#git();
+    // Symlinks become plain files: a PR must not be able to point a reviewer outside its folder.
+    return (...args: string[]) =>
+      exec(program, ["-c", "core.symlinks=false", "-c", "core.quotePath=false", "-c", "gc.auto=0", `--git-dir=${join(dir, "git")}`, ...args],
+        { env, signal, maxBuffer: 256 * 1024 * 1024, timeout: 10 * 60_000 });
+  }
+
+  /** The code before the pull request, in `src/` of a folder that is only there meanwhile. */
+  async withBase<T>(runId: string, mergeBase: string, signal: AbortSignal, work: (dir: string) => Promise<T>): Promise<T> {
+    const dir = join(this.dir(runId), "study");
+    const src = join(dir, "src");
+    try {
+      await rm(dir, { recursive: true, force: true });
+      await mkdir(src, { recursive: true });
+      const git = await this.#in(runId, signal);
+      // An empty base has no files to ask for.
+      if ((await git("ls-tree", "--name-only", mergeBase)).stdout.trim()) await git(`--work-tree=${src}`, "checkout", "-q", "--force", mergeBase, "--", ".");
+      return await work(dir);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+
+  /** For an AI that needs no code. */
+  async withNothing<T>(work: (dir: string) => Promise<T>): Promise<T> {
+    const dir = await mkdtemp(join(this.#root, "learn-"));
+    try { return await work(dir); } finally { await rm(dir, { recursive: true, force: true }); }
+  }
 
   async checkout(runId: string, pull: Pull, mergeBase: string, webUrl: string, token: string, signal: AbortSignal, since: string | null = null) {
     for (const sha of [pull.headSha, mergeBase, ...(since ? [since] : [])]) if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error("GitHub returned an invalid commit id.");
@@ -42,17 +77,7 @@ export class Workspaces {
     const src = join(dir, "view", "src");
     await mkdir(src, { recursive: true });
 
-    const env = {
-      PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0",
-      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${webUrl}/.extraheader`,
-      GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
-    };
-    // Symlinks become plain files: a PR must not be able to point a reviewer outside its folder.
-    const program = await this.#git();
-    const git = (...args: string[]) =>
-      exec(program, ["-c", "core.symlinks=false", "-c", "core.quotePath=false", "-c", "gc.auto=0", `--git-dir=${join(dir, "git")}`, ...args],
-        { env, signal, maxBuffer: 256 * 1024 * 1024, timeout: 10 * 60_000 });
-
+    const git = await this.#in(runId, signal, { [`http.${webUrl}/.extraheader`]: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}` });
     await git("init", "-q");
     await git("fetch", "-q", "--depth=1", "--no-tags", `${webUrl}/${pull.repo}.git`, pull.headSha, mergeBase);
     await git(`--work-tree=${src}`, "checkout", "-q", "--force", pull.headSha, "--", ".");
@@ -67,6 +92,6 @@ export class Workspaces {
       const changed = compared ? (await git("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", since, pull.headSha)).stdout : stdout;
       await writeFile(join(dir, "view", "since.patch"), parseDiff(changed).annotated);
     }
-    return { files: parsed.lines.size, additions: parsed.additions, deletions: parsed.deletions, compared };
+    return { files: parsed.lines.size, additions: parsed.additions, deletions: parsed.deletions, compared, base: mergeBase };
   }
 }

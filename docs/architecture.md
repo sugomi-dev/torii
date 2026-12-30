@@ -38,6 +38,7 @@ One folder for each domain, and in it everything about that subject:
 | `inbox` | The pull requests waiting for a review, and asking GitHub for news |
 | `reviews` | The steps of a review, its findings and its discussion |
 | `follows` | What was left open in a published review |
+| `knowledge` | What Torii knows about each repository: studied in its code, learned from the user, or written by them |
 | `flows` | The steps the user chose |
 | `tools` | The programs of the computer: where they are, who is signed in, and how the user wants them |
 | `engines` | The AIs: how each one is started and read, and whose turn it is |
