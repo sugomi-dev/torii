@@ -24,7 +24,7 @@ for (const name of ["TORII_PORT", "TORII_PANEL_URL", "XDG_CONFIG_HOME", "ANTHROP
 
 const sha = { base: "", head: "", fixed: "" };
 let githubUrl = "";
-const github = { login: "me", requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, searched: "" };
+const github = { login: "me", requested: [] as number[], updated: {} as Record<number, string>, bodies: {} as Record<number, string>, authors: {} as Record<number, string>, reviews: [] as any[], refuse: 0, heads: {} as Record<number, string>, states: {} as Record<number, string>, threads: [] as any[], comments: {} as Record<number, any[]>, mayResolve: true, searched: "", ended: {} as Record<number, { closed_at: string; merged_at: string | null }> };
 const say = (author: string, body: string) => ({ author: { login: author }, body, createdAt: new Date().toISOString(), url: "https://x/c" });
 const fake = createServer(async (req, res) => {
   let raw = "";
@@ -61,7 +61,7 @@ const fake = createServer(async (req, res) => {
     for (const c of review.comments) github.threads.push({ id: `T${github.threads.length + 1}`, number: n, path: c.path, line: c.line, isResolved: false, resolvedBy: null, comments: { nodes: [say(viewer, c.body)] } });
     return send({ html_url: "https://x/review" });
   }
-  return send({ title: `PR ${n}`, body: github.bodies[n] ?? "", html_url: "https://x", user: { login: github.authors[n] ?? "ana" }, head: { sha: github.heads[n] ?? sha.head }, base: { sha: sha.base } });
+  return send({ closed_at: null, merged_at: null, ...github.ended[n], title: `PR ${n}`, body: github.bodies[n] ?? "", html_url: "https://x", user: { login: github.authors[n] ?? "ana" }, head: { sha: github.heads[n] ?? sha.head }, base: { sha: sha.base } });
 });
 
 let config: Config;
@@ -521,6 +521,31 @@ test("a pull request is reviewed by its link", async () => {
   const link = "https://github.com/acme/app/pull/166/files#diff";
   const id = (await start(link)).id;
   assert.deepEqual([(await reach(id, "waiting")).run.pull.repo, (await detail(id)).run.pull.number], ["acme/app", 166]);
+  await api.run.discard.mutate({ id });
+});
+
+test("a pull request that was merged or closed no longer waits for the user", async () => {
+  const [merged, closed, open] = [await request(180), await request(181), await request(182)];
+  for (const id of [merged, closed, open]) await reach(id, "waiting");
+  github.bodies[183] = "HANG";
+  const running = await request(183);
+  const at = new Date(Date.now() + 1000).toISOString();
+  Object.assign(github.ended, { 180: { closed_at: at, merged_at: at }, 181: { closed_at: at, merged_at: null }, 183: { closed_at: at, merged_at: at } });
+  github.requested = github.requested.filter((n) => n < 180);
+  await torii.torii.poller.poll();
+  const status = async (id: string) => (await detail(id)).run.status;
+  assert.deepEqual([await status(merged), await status(closed), await status(open), await status(running)], ["merged", "closed", "waiting", "merged"]);
+  const approval = (await detail(merged)).nodes.find((n: any) => n.nodeId === "approval")!;
+  assert.deepEqual([approval.status, approval.output.findings.length], ["done", 2], "what was found can still be read");
+  assert.equal(await outcome(api.run.approve.mutate({ id: merged, event: "COMMENT", body: "", selected: [] })), "CONFLICT");
+  await api.run.discard.mutate({ id: open });
+
+  // The user can still ask for a review of one that ended before.
+  github.ended[184] = { closed_at: "2026-01-01T00:00:00Z", merged_at: "2026-01-01T00:00:00Z" };
+  const { id } = await api.run.startLink.mutate({ link: "https://github.com/acme/app/pull/184" });
+  await reach(id, "waiting");
+  await torii.torii.poller.poll();
+  assert.equal(await status(id), "waiting");
   await api.run.discard.mutate({ id });
 });
 

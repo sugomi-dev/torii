@@ -1,4 +1,4 @@
-import type { Pull } from "@torii/shared";
+import type { Pull, PullEnd } from "@torii/shared";
 import type { Conversation, InboxPull, ReviewRequest } from "./types.ts";
 
 /** GitHub answered, and the answer was no. */
@@ -62,6 +62,12 @@ export class GitHub {
       repo: pr.base.repo?.full_name ?? repo, number, title: pr.title, body: pr.body ?? "", url: pr.html_url, author: pr.user?.login ?? "ghost",
       headSha: pr.head.sha, baseSha: pr.base.sha,
     };
+  }
+
+  /** Null while it is open. */
+  async ended(repo: string, number: number): Promise<{ how: PullEnd; at: number } | null> {
+    const pr = await this.#request(`/repos/${repo}/pulls/${number}`);
+    return pr.closed_at ? { how: pr.merged_at ? "merged" : "closed", at: Date.parse(pr.closed_at) } : null;
   }
 
   async mergeBase(pull: Pull): Promise<string> {
