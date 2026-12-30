@@ -8,6 +8,7 @@
 | `torii --no-open` | Mostra o endereço em vez de abrir uma janela. |
 | `torii --activate` | Mantém ligado em segundo plano, também depois de reiniciar. |
 | `torii --deactivate` | Desliga o segundo plano. |
+| `torii update` | Instala a versão mais nova e reinicia o Torii se ele estiver em segundo plano. |
 | `torii doctor` | Procura o que está errado. Sai com 1 quando algo impede o Torii de funcionar. |
 | `torii --version` | Mostra a versão instalada. |
 | `torii --help` | Mostra os comandos. |

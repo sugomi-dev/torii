@@ -57,3 +57,12 @@ export function launch(program: string, args: string[]): Promise<boolean> {
     child.once("spawn", () => { child.unref(); done(true); });
   });
 }
+
+/** Runs a program of the user's in their terminal, where they see what it says. True when it went well. */
+export function show(program: string, args: string[]): Promise<boolean> {
+  return new Promise((done) => {
+    const child = spawn(program, args, { stdio: "inherit" });
+    child.once("error", () => done(false));
+    child.once("close", (code) => done(code === 0));
+  });
+}

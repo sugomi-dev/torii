@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// Stands in for npm: the newest version is in a file, and installing writes a Torii that only knows its version.
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const newest = readFileSync(`${process.env.HOME}/npm-newest`, "utf8");
+if (args[0] === "view") { console.log(newest); process.exit(0); }
+appendFileSync(`${process.env.HOME}/npm-asked`, `${args.join(" ")}\n`);
+const app = `${args[args.indexOf("--prefix") + 1]}/lib/node_modules/@sugomi-js/torii/app`;
+mkdirSync(app, { recursive: true });
+writeFileSync(`${app}/torii.js`, `console.log(${JSON.stringify(newest === "9.9.9" ? "broken" : newest)});`);

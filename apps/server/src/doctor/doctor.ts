@@ -8,6 +8,7 @@ import { readDatabase } from "../platform/database.ts";
 import { announced, linkOf } from "../platform/running.ts";
 import { inWsl, isActive, missingIn, service, terminalOnly } from "../platform/service.ts";
 import { type Repositories, repositoriesOf } from "../repositories.ts";
+import { isNewer } from "../platform/update.ts";
 import { Tools } from "../tools/tools.ts";
 import { type Check, redact, reportOf } from "./report.ts";
 
@@ -21,7 +22,7 @@ const LOG_LINES = 40;
 async function system(version: string): Promise<Check[]> {
   const newest = await fetch("https://registry.npmjs.org/@sugomi-js%2ftorii/latest", { signal: AbortSignal.timeout(8000) }).then(async (r) => ((await r.json()) as { version: string }).version, () => null);
   return [
-    newest && newest !== version ? { level: "warn", name: "Torii", detail: `${version}, and the newest is ${newest}`, fix: "npm install -g @sugomi-js/torii@latest" } : { level: "ok", name: "Torii", detail: `${version}${newest ? "" : " (npm did not answer, so there may be a newer one)"}` },
+    newest && isNewer(newest, version) ? { level: "warn", name: "Torii", detail: `${version}, and the newest is ${newest}`, fix: "torii update" } : { level: "ok", name: "Torii", detail: `${version}${newest ? "" : " (npm did not answer, so there may be a newer one)"}` },
     { level: "ok", name: "Node.js", detail: process.version },
     { level: "info", name: "System", detail: `${process.platform} ${process.arch} ${release()}${inWsl() ? ", in WSL" : ""}` },
   ];

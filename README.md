@@ -32,7 +32,7 @@ torii
 
 A window opens. **Settings** shows what was found on your computer, and tests each program. Then paste the link of any pull request, even your own.
 
-Torii works while it is running. `torii --activate` [keeps it on](https://torii.sugomi.dev/docs/background) in the background, and `torii doctor` says [what is wrong](https://torii.sugomi.dev/docs/troubleshooting) when something is.
+Torii works while it is running. `torii --activate` [keeps it on](https://torii.sugomi.dev/docs/background) in the background, `torii update` installs the newest version, and `torii doctor` says [what is wrong](https://torii.sugomi.dev/docs/troubleshooting) when something is.
 
 The [docs](https://torii.sugomi.dev/docs/) go through everything, in English and [Portuguese](https://torii.sugomi.dev/docs/pt-br/).
 
