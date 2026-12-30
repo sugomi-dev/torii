@@ -18,6 +18,9 @@ flowchart LR
   subgraph s1["packages"]
     n2["shared/"]
   end
+  subgraph s2["site"]
+    n4["public/"]
+  end
   n0 --> n2
   n1 -.-> n0
   n1 --> n2

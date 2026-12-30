@@ -7,7 +7,8 @@
         "apps/server/src/main.ts",
         "apps/web/src/main.tsx",
         "apps/server/drizzle.config.ts",
-        "scripts/pack.ts"
+        "scripts/pack.ts",
+        "site/public/copy.js"
       ]
     }
   },
@@ -435,6 +436,20 @@
           "^tsconfig\\.json$"
         ],
         "why": "what builds the npm package, in kebab-case"
+      },
+      {
+        "type": "structure",
+        "id": "site-names",
+        "roots": "site/public",
+        "allowedSubfolders": [
+          "fonts",
+          "video",
+          "pt-br"
+        ],
+        "filenamePatterns": [
+          "^[a-z][a-z0-9-]*\\.(js|css|html|png)$"
+        ],
+        "why": "the site has no build: each file is served under its own name"
       },
       {
         "type": "structure",
