@@ -210,13 +210,16 @@ a.card:hover { border-color: var(--muted); }
 .knowledge { max-width: 860px; }
 .knowledge .field textarea { min-height: 64px; }
 
-/* The way to the first review. */
-.guide { display: grid; gap: 8px; max-width: 760px; padding-block: 12px 24px; }
-.guide ol { display: grid; gap: 0; margin-top: 16px; counter-reset: guide; }
-.guide li { position: relative; display: grid; gap: 10px; padding: 0 0 32px 60px; counter-increment: guide; }
-.guide li::before { content: counter(guide); position: absolute; left: 0; top: -3px; z-index: 1; display: grid; place-items: center; width: 40px; height: 30px; background: var(--line); color: var(--paper); font: italic 800 16px "JetBrains Mono", monospace; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
-.guide li.done::before { background: var(--lime); color: var(--ink); }
-.guide li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 27px; bottom: 3px; width: 2px; background: var(--line); }
-.guide li h2 { font-size: 16px; }
+/* The first use: what is missing, or what waits. One column, because there is one thing to do. */
+.first { width: 100%; max-width: 860px; margin-inline: auto; padding-top: clamp(24px, 7vh, 72px); gap: 28px; }
+.first h1 { font: italic 800 26px/1.2 "JetBrains Mono", monospace; letter-spacing: -.03em; }
+.first > div:first-child { display: grid; gap: 8px; }
+.missing li { display: grid; gap: 8px; justify-items: start; padding-block: 20px; border-top: 1px solid var(--line); }
+.missing h2 { font-size: 16px; }
+.requests li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; padding-block: 14px; border-top: 1px solid var(--line); }
+.requests li > div { display: grid; gap: 2px; }
+.requests strong { font-size: 15px; overflow-wrap: anywhere; }
+.requests li:last-child { border-bottom: 1px solid var(--line); }
+@media (max-width: 620px) { .requests li { grid-template-columns: 1fr; } .requests button { justify-self: start; margin-top: 6px; } }
 .review-link { display: grid; gap: 6px; }
 .review-link [role="status"] { display: grid; gap: 10px; justify-items: start; margin-top: 6px; }

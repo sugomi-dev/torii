@@ -214,10 +214,12 @@ test("the backlog is listed but not reviewed", async () => {
 
 test("an old request that only became visible now is listed but not reviewed", async () => {
   github.updated[7] = new Date(Date.now() - 24 * 3600_000).toISOString();
+  github.updated[1] = new Date(Date.now() - 48 * 3600_000).toISOString();
   github.requested.push(7);
   await torii.torii.poller.poll();
   const { pulls, runs } = await api.state.query();
-  assert.deepEqual([pulls.map((p) => p.number), runs.length], [[1, 7], 0]);
+  assert.deepEqual([pulls.map((p) => p.number), runs.length], [[7, 1], 0], "the one that changed last comes first");
+  assert.equal(new Date(pulls[1]!.updatedAt).toISOString(), github.updated[1]);
 });
 
 test("a new request is reviewed, discussed and published", async () => {

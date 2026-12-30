@@ -3,19 +3,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { SEVERITIES } from "@torii/shared";
 import type { Act } from "../common/act.ts";
 import { type AppState, client } from "../common/api.ts";
-import { locale, steps, tr } from "../common/i18n.ts";
-import { Guide } from "./Guide.tsx";
+import { steps, tr } from "../common/i18n.ts";
+import { ago } from "./ago.ts";
+import { FirstUse } from "./FirstUse.tsx";
 import { ReviewLink } from "./ReviewLink.tsx";
 
 type Run = AppState["runs"][number];
 const FINISHED_SHOWN = 10;
-
-function ago(at: number, now: number) {
-  const relative = new Intl.RelativeTimeFormat(locale(), { numeric: "auto", style: "short" });
-  const minutes = Math.round((at - now) / 60_000);
-  if (minutes > -60) return relative.format(Math.min(0, minutes), "minute");
-  return minutes > -60 * 24 ? relative.format(Math.round(minutes / 60), "hour") : relative.format(Math.round(minutes / 60 / 24), "day");
-}
 
 /** "2 high, 1 medium" */
 function Severities({ severities }: { severities: string[] }) {
@@ -71,13 +65,11 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
   const finished = ended.filter((r) => !following.some((f) => same(r)(f.run)) && ended.find(same(r)) === r);
   const requested = state.pulls.filter((p) => ![...running, ...waiting].some((r) => r.pull.repo === p.repo && r.pull.number === p.number));
   const once = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await act(work); setBusy(null); };
-  const first = !state.runs.length;
-  if (first && !requested.length) return <main className="home">{state.poll.error && <p className="error">{tr(state.poll.error)}</p>}<Guide state={state} act={act} /></main>;
+  if (!state.runs.length) return <FirstUse state={state} act={act} now={now} />;
   return (
     <main className="home">
-      {first && <Guide state={state} act={act} />}
       <div className="title">
-        {first ? <h2>{t("home.title")}</h2> : <h1>{t("home.title")}</h1>}
+        <h1>{t("home.title")}</h1>
         <div className="row">
           <span className="soft small">{state.poll.lastAt ? t("home.checked", { when: ago(state.poll.lastAt, now) }) : t("home.checking")}</span>
           <button className="quiet" disabled={!!busy} onClick={() => void once("poll", () => client.checkNow.mutate())}>{t("home.checkNow")}</button>
@@ -85,14 +77,14 @@ export function Home({ state, act }: { state: AppState; act: Act }) {
       </div>
       {state.poll.error && <p className="error">{tr(state.poll.error)}</p>}
       <div className="board">
-        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")} after={!first && <ReviewLink act={act} label={t("home.link")} />}>
+        <Column title={t("home.requested")} name="requested" total={requested.length} empty={t("home.requestedEmpty")} after={<ReviewLink act={act} label={t("home.link")} />}>
           {requested.map((p) => {
             const key = `${p.repo}#${p.number}`;
             return (
               <div key={key} className="card">
                 <a className="soft small" href={p.url} target="_blank" rel="noreferrer">{key}</a>
                 <strong>{p.title}</strong>
-                <span className="soft small">{t("common.by", { author: p.author })}</span>
+                <span className="soft small">{t("common.by", { author: p.author })}{p.updatedAt > 0 && ` · ${ago(p.updatedAt, now)}`}</span>
                 <button disabled={!!busy} onClick={() => void once(key, () => client.run.start.mutate({ repo: p.repo, number: p.number }))}>{busy === key ? t("home.starting") : t("home.review")}</button>
               </div>
             );

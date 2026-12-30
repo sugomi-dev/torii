@@ -26,13 +26,11 @@ Uma janela abre com o painel. Deixe o terminal aberto enquanto usa, ou [mantenha
 
 ## A sua primeira review
 
-O painel mostra três passos:
+O painel lista os pull requests que já esperam a sua review, primeiro os que tiveram atividade recente. Escolha um e clique em **Iniciar review**.
 
-1. **Conecte uma IA.** Já vem feito se o Claude Code ou o Codex estiver com o login feito neste computador.
-2. **Conecte o GitHub.** Já vem feito se o `gh` estiver com o login feito.
-3. **Revise um pull request.** Cole o link de um, até de um seu.
+Se nenhum estiver esperando, ou para experimentar com outro, cole o link de um pull request. Pode ser até um seu.
 
-Se um dos dois primeiros não estiver feito, abra **Configurações**. Lá aparece o que foi encontrado e o comando para fazer o login.
+Se o `gh` ou as IAs não estiverem com o login feito neste computador, o painel mostra o que falta no lugar da lista. Abra **Configurações** para ver o que foi encontrado e o comando para fazer o login.
 
 A review leva alguns minutos. Você pode fechar o painel enquanto isso: o que conta é o Torii estar rodando. Quando ela termina, vai para **Esperando você**, e nada foi publicado no GitHub ainda. [Decidir uma review](./reviews) mostra o que fazer a partir daí.
 
@@ -44,7 +42,7 @@ Na primeira review de um repositório, uma IA também estuda o código principal
 
 O Torii pergunta ao GitHub a cada minuto quais pull requests esperam a sua review, e começa sozinho. Se ele estava desligado quando alguém pediu, põe tudo em dia ao iniciar.
 
-O que já esperava por você antes do primeiro uso só aparece na lista, em **Pedidas**. Revisar tudo de uma vez poderia gastar o limite de uso da sua IA, então você escolhe quais começar.
+O que já esperava por você antes do primeiro uso só aparece na lista. Revisar tudo de uma vez poderia gastar o limite de uso da sua IA, então você escolhe quais começar.
 
 ## Antes de usar no trabalho
 

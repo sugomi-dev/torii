@@ -26,13 +26,11 @@ A window opens with the panel. Keep the terminal open while you use it, or [keep
 
 ## Your first review
 
-The panel shows three steps:
+The panel lists the pull requests that already wait for your review, the ones with recent activity first. Choose one and click **Start review**.
 
-1. **Connect an AI.** It is done if Claude Code or Codex is signed in on this computer.
-2. **Connect GitHub.** It is done if `gh` is signed in.
-3. **Review a pull request.** Paste the link of one, even your own.
+If none is waiting, or to try it with another one, paste the link of a pull request. It can even be your own.
 
-If one of the first two is not done, open **Settings**. It shows what was found, and the command to sign in.
+If `gh` or the AIs are not signed in on this computer, the panel shows what is missing instead of the list. Open **Settings** to see what was found, and the command to sign in.
 
 The review takes a few minutes. You can close the panel meanwhile: what counts is that Torii is running. When it is ready, the review goes to **Waiting for you**, and nothing was posted on GitHub yet. [Deciding a review](./reviews) shows what to do from there.
 
@@ -44,7 +42,7 @@ In the first review of a repository, an AI also studies its main code and writes
 
 Torii asks GitHub every minute for pull requests that wait for your review, and starts by itself. If it was off when someone asked, it catches up when it starts.
 
-What was already waiting for you before the first use is only listed, in **Requested**. Reviewing all of it at once could spend the usage of your AI, so you choose which ones to start.
+What was already waiting for you before the first use is only listed. Reviewing all of it at once could spend the usage of your AI, so you choose which ones to start.
 
 ## Before you use it at work
 
