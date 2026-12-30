@@ -53,6 +53,7 @@ change can be undone, and what is on the list is what gets published.
 ## Make it yours
 
 - **Your own flow.** Add steps, write what each one looks for, and choose who does it. When an AI runs out of usage, another takes its place.
+- **A second opinion, if you want.** Add *Check findings* to the flow, and an AI tries to prove each finding wrong before you read it. What it rules out is kept aside with the reason, and you can bring it back.
 - **Your programs.** Choose the account of `gh`, the model of each AI, and where each program and its settings are.
 - **Your language.** The panel is in English and Portuguese. Reviews follow the language of the pull request, or the one you pick.
 - **Autopilot, if you want.** You decide the first review and Torii takes the next rounds, up to the approval. It approves in your name based on

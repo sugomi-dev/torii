@@ -85,7 +85,10 @@
     "onGitHub": "No GitHub",
     "threads_zero": "0 pontos em aberto",
     "threads_one": "{{count}} ponto em aberto",
-    "threads_other": "{{count}} pontos em aberto"
+    "threads_other": "{{count}} pontos em aberto",
+    "ruledOut_zero": "0 descartados",
+    "ruledOut_one": "{{count}} descartado",
+    "ruledOut_other": "{{count}} descartados"
   },
   "step": {
     "runAgain": "Rodar de novo",
@@ -95,13 +98,15 @@
     "tokens": "{{n}} tokens",
     "instructions": "Instruções",
     "log": "Log",
-    "rechecks": "Confere os pontos em aberto de novo. Os problemas novos e a conversa ficam."
+    "rechecks": "Confere os pontos em aberto de novo. Os problemas novos e a conversa ficam.",
+    "verifies": "Confere todos os pontos de novo, inclusive os que ela tinha descartado. A conversa continua."
   },
   "finding": {
     "by": "Encontrado por: {{source}}",
     "notInline": "Vai no texto da review, porque a linha não está no diff.",
     "include": "Incluir: {{title}}",
-    "changed": "mudou agora"
+    "changed": "mudou agora",
+    "adjusted": "Era {{from}} antes da conferência: {{reason}}"
   },
   "decision": {
     "title": "Pontos encontrados",
@@ -214,7 +219,11 @@
     "reset": "Voltar ao padrão",
     "resetConfirm": "As suas etapas neste fluxo serão apagadas. Voltar ao padrão?",
     "unsaved": "Há mudanças que você não salvou.",
-    "applies": "As mudanças valem para novas reviews."
+    "applies": "As mudanças valem para novas reviews.",
+    "verify": "Conferir pontos",
+    "verifyShort": "Tenta derrubar cada ponto antes de você ler",
+    "verifyAbout": "Volta ao código e tenta provar que cada ponto está errado. O que ela descarta sai da lista, com o motivo, e você pode trazer de volta. É mais um pedido à IA, e a review demora mais.",
+    "verifyEngineHint": "Prefira uma IA diferente da que mais encontra pontos: ninguém duvida bem do próprio trabalho."
   },
   "settings": {
     "title": "Configurações",
@@ -331,5 +340,15 @@
     "waiting_one": "Review pronta, com {{count}} ponto para decidir",
     "waiting_other": "Review pronta, com {{count}} pontos para decidir",
     "failed": "A review falhou"
+  },
+  "verify": {
+    "title_one": "{{count}} ponto descartado na conferência",
+    "title_other": "{{count}} pontos descartados na conferência",
+    "about": "A IA que conferiu diz que estes não são problemas reais. Eles não são publicados, a menos que você traga de volta.",
+    "none": "Nada foi descartado.",
+    "why": "Descartado:",
+    "restore": "Trazer de volta",
+    "allOut": "A conferência descartou tudo o que os revisores encontraram.",
+    "failed": "A conferência falhou, então o que não foi conferido está na lista como foi encontrado."
   }
 }

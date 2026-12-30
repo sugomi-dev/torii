@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Finding } from "@torii/shared";
-import { applyChanges, undoChanges } from "../src/reviews/findings.ts";
+import { applyChanges, checkFindings, undoChanges } from "../src/reviews/findings.ts";
 
 const diff = { lines: new Map() } as unknown as Parameters<typeof applyChanges>[3];
 const f = (id: string, extra: Partial<Finding> = {}): Finding => ({ id, path: "a.js", line: 1, severity: "high", title: `Title ${id}`, body: "Body", source: "Bugs", inline: false, ...extra });
@@ -14,6 +14,16 @@ test("one answer can translate, remove and add, and all of it can be undone", ()
   assert.deepEqual(findings.map((x) => [x.id, x.title, x.source]), [["f4", "Title x", "Chat"], ["f1", "Título", "Bugs"], ["f2", "Title f2", "Bugs"]]);
   assert.equal(changes.length, 3, "what changes nothing is left out");
   assert.deepEqual(undoChanges(findings, changes), start);
+});
+
+test("a finding only leaves the list with a reason", () => {
+  const all = [f("f1"), f("f2"), f("f3"), f("f4", { severity: "low" })];
+  const { findings, ruledOut } = checkFindings(all, [
+    { id: "f1", verdict: "refuted", severity: "high", reason: "Checked in b.js:3." }, { id: "f2", verdict: "refuted", severity: "low", reason: " " },
+    { id: "f4", verdict: "confirmed", severity: "critical", reason: "It loses data." }, { id: "f9", verdict: "refuted", severity: "low", reason: "Unknown." }]);
+  assert.deepEqual(ruledOut, [{ ...all[0], reason: "Checked in b.js:3." }]);
+  assert.deepEqual(findings, [{ ...all[3], severity: "critical", adjusted: { from: "low", reason: "It loses data." } }, all[1], all[2]]);
+  assert.throws(() => checkFindings(all, null), /no list/);
 });
 
 test("undoing never drops a later change", () => {

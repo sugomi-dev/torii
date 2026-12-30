@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { ENGINE_NAME } from "@torii/shared";
-import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, PullEnd, ReviewEvent, Run, Thread } from "@torii/shared";
-import { type FlowKind, flowOf } from "@torii/shared/flow";
+import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, PullEnd, ReviewEvent, RuledOut, Run, Thread } from "@torii/shared";
+import { type FlowKind, flowOf, isReviewer, ruledOut } from "@torii/shared/flow";
 import { type Engines, type Job, LimitReached } from "../engines/engines.ts";
 import type { Flows } from "../flows/flows.ts";
 import { withEngine } from "../flows/steps.ts";
@@ -12,8 +12,8 @@ import type { Account } from "../github/account.ts";
 import { type GitHub, GitHubError } from "../github/client.ts";
 import { Refused } from "../platform/refused.ts";
 import type { Preferences } from "../settings/preferences.ts";
-import { applyChanges, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
-import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt } from "./prompts.ts";
+import { applyChanges, bySeverity, checkFindings, mergeFindings, normalize, toReview, undoChanges, withoutSource } from "./findings.ts";
+import { CHAT_SCHEMA, MESSAGE_SCHEMA, RECHECK_SCHEMA, REVIEW_SCHEMA, VERIFY_SCHEMA, chatPrompt, messagePrompt, recheckPrompt, reviewPrompt, verifyPrompt } from "./prompts.ts";
 import type { LogRepository, MessageRepository, RunRepository } from "./repository.ts";
 import type { Workspaces } from "./workspaces.ts";
 
@@ -203,8 +203,8 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       const state = run.follow && (await this.#d.follows.get(run.pull.repo, run.pull.number))?.state;
       if (!state?.auto) return;
       const { node, findings, threads } = await this.#waiting(runId);
-      const from = run.flow.edges.find((e) => e.to === node.id)!.from;
-      const missing = (await this.#d.runs.nodes(runId)).find((n) => n.nodeId === from)!.output.missing;
+      const merge = run.flow.nodes.find((n) => n.type === "merge")!.id;
+      const missing = (await this.#d.runs.nodes(runId)).find((n) => n.nodeId === merge)!.output.missing;
       const next = autoDecision({ threads, findings, missing, own: await this.isOwn(run), rounds: state.autoRounds ?? 0 });
       if (next && typeof next === "object") {
         // Not worth stopping for.
@@ -250,37 +250,56 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
   /**
    * Runs one reviewer again, with the same AI or another. Its findings are replaced; those of the others stay as the user left them,
    * discussion included. What to keep waits in the merge node, so it survives a restart.
+   * The check of the findings can run again too, over all of them. After a reviewer, it only checks what is new.
    */
   rerun(runId: string, nodeId: string, engine: Engine) {
     return this.#locked(runId, async () => {
       const run = await this.#openRun(runId);
       const states = await this.#d.runs.nodes(runId);
       const stateOf = (id: string) => states.find((s) => s.nodeId === id)!;
-      const next = (id: string) => run.flow.edges.filter((e) => e.from === id).map((e) => this.#nodeOf(run, e.to));
       const node = run.flow.nodes.find((n) => n.id === nodeId);
-      if (node?.type !== "review" && node?.type !== "recheck") throw new Refused("Only a reviewer can run again.");
+      if (!node || (!isReviewer(node) && node.type !== "verify")) throw new Refused("Only a reviewer can run again.");
       if (!["done", "failed"].includes(stateOf(nodeId).status)) throw new Refused("This step is not finished yet.");
       if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
 
-      for (const merge of next(nodeId)) {
-        const { status, output } = stateOf(merge.id);
-        if (status === "pending") {
-          // Another reviewer is still working. If that is a second attempt too, remember both.
-          if (output?.again) await this.#d.runs.setNode(runId, merge.id, "pending", { output: { ...output, again: [...new Set([...output.again, nodeId])] } });
-          continue;
-        }
-        const approval = next(merge.id)[0]!;
-        const decision = stateOf(approval.id);
+      const { merge, verify, approval } = Object.fromEntries(run.flow.nodes.map((n) => [n.type, n.id]));
+      const { status, output } = stateOf(merge!);
+      let input: unknown = null;
+      if (status === "pending") {
+        // Another reviewer is still working. If that is a second attempt too, remember both.
+        if (output?.again) await this.#d.runs.setNode(runId, merge!, "pending", { output: { ...output, again: [...new Set([...output.again, nodeId])] } });
+      } else {
+        const decision = stateOf(approval!);
         if (status !== "done" || decision.status !== "waiting") throw new Refused("This review is not waiting for you.");
-        const { findings, threads } = decision.output;
-        await this.#d.runs.setNode(runId, merge.id, "pending", { output: { again: [nodeId], findings, threads } });
-        await this.#d.runs.setNode(runId, approval.id, "pending", { output: { findings, threads } });
+        const { findings, threads }: { findings: Finding[]; threads: Thread[] } = decision.output;
+        const out = ruledOut(run.flow, states);
+        if (node.type === "verify") input = { again: true, findings, ruledOut: out };
+        else {
+          // If the check failed, what it never saw still has to be checked.
+          const ids = verify && stateOf(verify).output?.findings ? findings.map((f) => f.id) : output.checked?.ids ?? [];
+          await this.#d.runs.setNode(runId, merge!, "pending", { output: { again: [nodeId], findings, threads, ...(verify ? { checked: { ids, ruledOut: out } } : {}) } });
+          if (verify) await this.#d.runs.setNode(runId, verify, "pending", { output: null });
+        }
+        await this.#d.runs.setNode(runId, approval!, "pending", { output: { findings, threads } });
       }
-      await this.#d.runs.setNode(runId, nodeId, "pending", { output: null });
+      await this.#d.runs.setNode(runId, nodeId, "pending", { output: input });
       await this.#d.runs.setFlow(runId, withEngine(run.flow, nodeId, engine));
       this.#log(runId, nodeId, "info", `Running again with ${ENGINE_NAME[engine]}`);
       await this.#d.runs.setStatus(runId, "running");
       await this.#tick(runId);
+    });
+  }
+
+  /** Puts back in the list a finding that the check ruled out. */
+  restore(runId: string, findingId: string) {
+    return this.#locked(runId, async () => {
+      const { run, node, findings, threads } = await this.#waiting(runId);
+      if (this.#chats.has(runId)) throw new Refused("Wait for the current answer in the discussion.");
+      const found = ruledOut(run.flow, await this.#d.runs.nodes(runId)).find((f) => f.id === findingId);
+      if (!found) throw new Refused("This finding is already in the list.");
+      const { reason: _, ...finding } = found;
+      await this.#d.runs.setNode(runId, node.id, "waiting", { output: { findings: bySeverity([...findings, finding]), threads } });
+      this.emit("event", { type: "change", runId });
     });
   }
 
@@ -318,9 +337,10 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         if ("failure" in result) throw result.failure;
         a.abort.signal.throwIfAborted();
         const { output } = result;
-        const { node, findings, threads } = await this.#waiting(runId);
+        const { run, node, findings, threads } = await this.#waiting(runId);
+        const out = ruledOut(run.flow, await this.#d.runs.nodes(runId));
         const used = (await this.#d.messages.of(runId)).flatMap((m) => m.changes.flatMap((c) => (c.action === "thread" ? [] : c.before ?? c.after ?? [])));
-        const next = applyChanges(findings, output?.changes, `${ENGINE_NAME[a.engine]} in discussion`, await workspaces.diff(runId), used);
+        const next = applyChanges(findings, output?.changes, `${ENGINE_NAME[a.engine]} in discussion`, await workspaces.diff(runId), [...used, ...out]);
         const decided = applyThreadChanges(threads, output?.threads);
         const changes = [...next.changes, ...decided.changes];
         if (changes.length) await this.#d.runs.setNode(runId, node.id, "waiting", { output: { findings: next.findings, threads: decided.threads } });
@@ -408,7 +428,9 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
         const inputs = run.flow.edges.filter((e) => e.to === node.id).map((e) => states.get(e.from)!);
         if (inputs.some((s) => s === "pending" || s === "running" || s === "waiting")) continue;
         // One reviewer failing (say, out of quota) shouldn't throw away the others' work.
-        const ok = node.type === "merge" ? inputs.includes("done") : inputs.every((s) => s === "done");
+        const ok = node.type === "merge" ? inputs.includes("done") : inputs.every((s) => s === "done")
+          // Without the check, the user still gets every finding.
+          || (node.type === "approval" && run.flow.nodes.some((n) => n.type === "verify" && states.get(n.id) === "failed"));
         const status = ok ? "running" : "skipped";
         await this.#d.runs.setNode(runId, node.id, status);
         states.set(node.id, status);
@@ -499,20 +521,45 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
       case "merge": {
         const diff = await workspaces.diff(run.id);
         // On a second attempt, only the reviewers that ran again and finished have something new.
-        const before: { again: string[]; findings: Finding[]; threads: Thread[] } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
+        const before: { again: string[]; findings: Finding[]; threads: Thread[]; checked?: { ids: string[]; ruledOut: RuledOut[] } } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
         const recheck = inputs.find((i) => i.node.type === "recheck");
         // Failed: they still have to be decided, just without a conclusion.
         const threads: Thread[] = recheck?.state.status === "done" && (!before?.again || before.again.includes(recheck.node.id)) ? recheck.state.output.threads
           : before?.again ? before.threads : run.follow?.threads ?? [];
         const done = inputs.filter((i) => i.node.type === "review" && i.state.status === "done" && (!before?.again || before.again.includes(i.node.id)));
         const seen = before?.again ? before.findings : [];
-        const kept = done.reduce((list, i) => list.flatMap((f) => withoutSource(f, i.node.label) ?? []), seen);
+        const others = <F extends Finding>(list: F[]) => done.reduce((left, i) => left.flatMap((f) => { const rest = withoutSource(f, i.node.label); return rest ? [{ ...f, ...rest }] : []; }), list);
+        const checked = before?.again ? before.checked : undefined;
+        const kept = others(seen);
         const findings = mergeFindings(done.flatMap(({ node: from, state }) =>
-          state.output.findings.map((f: unknown) => normalize(f, from.label, diff))), kept, seen);
-        return { findings, threads, missing: inputs.filter((i) => i.state.status !== "done").map((i) => i.node.label) };
+          state.output.findings.map((f: unknown) => normalize(f, from.label, diff))), kept, [...seen, ...(checked?.ruledOut ?? [])]);
+        return {
+          findings, threads, missing: inputs.filter((i) => i.state.status !== "done").map((i) => i.node.label),
+          ...(checked ? { checked: { ids: checked.ids, ruledOut: others(checked.ruledOut) } } : {}),
+        };
       }
-      case "approval":
-        return { findings: inputs[0]!.state.output.findings, threads: inputs[0]!.state.output.threads };
+      case "verify": {
+        const merged: { findings: Finding[]; checked?: { ids: string[]; ruledOut: RuledOut[] } } = inputs[0]!.state.output;
+        const mine: { again?: boolean; findings: Finding[]; ruledOut: RuledOut[] } | null = states.find((s) => s.nodeId === node.id)!.output ?? null;
+        const again = mine?.again ? mine : null;
+        const all = again ? [...again.findings, ...again.ruledOut.map(({ reason: _, ...f }) => f)] : merged.findings;
+        const settled = new Set(again ? [] : merged.checked?.ids);
+        const before = again ? [] : merged.checked?.ruledOut ?? [];
+        const fresh = all.filter((f) => !settled.has(f.id));
+        if (!fresh.length) return { findings: all, ruledOut: before };
+        return this.#d.slot(async () => {
+          signal.throwIfAborted();
+          const { output, usage } = await this.#askFor(run, node, verifyPrompt(run.pull, fresh, await this.#d.preferences.language()), VERIFY_SCHEMA, signal);
+          const result = checkFindings(fresh, output?.findings);
+          return { findings: bySeverity([...all.filter((f) => settled.has(f.id)), ...result.findings]), ruledOut: [...before, ...result.ruledOut], usage };
+        });
+      }
+      case "approval": {
+        const { findings, threads } = states.find((s) => this.#nodeOf(run, s.nodeId).type === "merge")!.output;
+        // What a failed check had concluded before still counts.
+        const checked: Finding[] | undefined = inputs[0]!.node.type === "verify" ? inputs[0]!.state.output?.findings : undefined;
+        return { findings: checked ?? findings, threads };
+      }
       case "publish": {
         const { findings, threads = [], decision }: { findings: Finding[]; threads?: Thread[]; decision: { event: ReviewEvent; body: string; selected: string[]; auto?: { on: boolean; decided: boolean } } } = inputs[0]!.state.output;
         const chosen = findings.filter((f) => decision.selected.includes(f.id));

@@ -44,9 +44,14 @@ export interface Finding {
   source: string;
   /** The line is part of the diff, so GitHub accepts a comment on it. */
   inline: boolean;
+  /** The check of the findings changed its severity. */
+  adjusted?: { from: Severity; reason: string };
 }
 
-export type NodeType = "checkout" | "review" | "recheck" | "merge" | "approval" | "publish";
+/** A finding that the check says is not a real problem. The user can bring it back. */
+export interface RuledOut extends Finding { reason: string }
+
+export type NodeType = "checkout" | "review" | "recheck" | "merge" | "verify" | "approval" | "publish";
 
 export interface FlowNode {
   id: string;

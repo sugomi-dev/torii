@@ -14,6 +14,7 @@ export function FindingView({ f, changed }: { f: Pick<Finding, "path" | "line" |
       </div>
       {f.path && <code>{f.path}{f.line ? `:${f.line}` : ""}</code>}
       <p>{f.body}</p>
+      {f.adjusted && <p className="soft small">{t("finding.adjusted", { from: t(`severity.${f.adjusted.from}`), reason: f.adjusted.reason })}</p>}
       {f.source && <p className="soft small">{t("finding.by", { source: f.source.split(", ").map(tr).join(", ") })}{f.inline === false ? `. ${t("finding.notInline")}` : ""}</p>}
     </div>
   );

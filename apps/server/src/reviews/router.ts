@@ -55,6 +55,7 @@ export const runRouter = t.router({
   }),
   cancel: authed.input(runId).mutation(({ ctx: { me }, input }) => me.executor.cancel(input.id)),
   rerun: authed.input(runId.extend({ node: z.string(), engine })).mutation(({ ctx: { me }, input }) => me.executor.rerun(input.id, input.node, input.engine)),
+  restore: authed.input(runId.extend({ finding: z.string() })).mutation(({ ctx: { me }, input }) => me.executor.restore(input.id, input.finding)),
   discard: authed.input(runId).mutation(({ ctx: { me }, input }) => me.executor.discard(input.id)),
   writeMessage: authed.input(decision).mutation(async ({ ctx: { me }, input: { id, ...rest } }) => ({ message: await me.executor.writeMessage(id, rest) })),
   approve: authed.input(decision.extend({

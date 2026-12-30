@@ -85,7 +85,10 @@
     "onGitHub": "On GitHub",
     "threads_zero": "0 open findings",
     "threads_one": "{{count}} open finding",
-    "threads_other": "{{count}} open findings"
+    "threads_other": "{{count}} open findings",
+    "ruledOut_zero": "0 ruled out",
+    "ruledOut_one": "{{count}} ruled out",
+    "ruledOut_other": "{{count}} ruled out"
   },
   "step": {
     "runAgain": "Run again",
@@ -95,13 +98,15 @@
     "tokens": "{{n}} tokens",
     "instructions": "Instructions",
     "log": "Log",
-    "rechecks": "Checks the open findings again. The new problems and the discussion stay."
+    "rechecks": "Checks the open findings again. The new problems and the discussion stay.",
+    "verifies": "Checks every finding again, with those it had ruled out. The discussion stays."
   },
   "finding": {
     "by": "Found by {{source}}",
     "notInline": "Goes in the review's text, because the line is not in the diff.",
     "include": "Include: {{title}}",
-    "changed": "changed now"
+    "changed": "changed now",
+    "adjusted": "Was {{from}} before the check: {{reason}}"
   },
   "decision": {
     "title": "Findings",
@@ -214,7 +219,11 @@
     "reset": "Back to the default",
     "resetConfirm": "Your steps in this flow will be deleted. Go back to the default?",
     "unsaved": "There are changes you didn't save.",
-    "applies": "Changes apply to new reviews."
+    "applies": "Changes apply to new reviews.",
+    "verify": "Check findings",
+    "verifyShort": "Tries to prove each finding wrong before you read it",
+    "verifyAbout": "Goes back to the code and tries to prove each finding wrong. What it rules out leaves the list, with the reason, and you can bring it back. It is one more request to the AI, and the review takes longer.",
+    "verifyEngineHint": "Prefer an AI other than the one that finds the most: nobody doubts their own work well."
   },
   "settings": {
     "title": "Settings",
@@ -331,5 +340,15 @@
     "waiting_one": "Review ready, with {{count}} point to decide",
     "waiting_other": "Review ready, with {{count}} points to decide",
     "failed": "The review failed"
+  },
+  "verify": {
+    "title_one": "{{count}} finding ruled out in the check",
+    "title_other": "{{count}} findings ruled out in the check",
+    "about": "The AI that checked says these are not real problems. They are not published unless you bring them back.",
+    "none": "Nothing was ruled out.",
+    "why": "Ruled out:",
+    "restore": "Bring it back",
+    "allOut": "The check ruled out everything the reviewers found.",
+    "failed": "The check failed, so what was not checked is in the list as it was found."
   }
 }
