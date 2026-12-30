@@ -56,7 +56,7 @@ A domain has the files it needs of these:
 | the others | Its rules and services |
 
 Around them, `platform` has what knows no domain (configuration, the database, starting programs, opening the window), `api/trpc.ts`
-refuses who did not come from a link of this Torii, and `repositories.ts`, `torii.ts`, `router.ts` and `app.ts` put everything together. `main.ts` is the command.
+refuses who did not come from a link of this Torii, and `repositories.ts`, `torii.ts`, `router.ts` and `app.ts` put everything together. `engine.ts` keeps it running, `doctor` looks for what is wrong, and `main.ts` is the command.
 
 The panel is split in the same way, with `common` for what every part uses.
 

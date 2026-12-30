@@ -33,6 +33,8 @@ export function loadConfig() {
     url: process.env.TORII_PANEL_URL || `http://torii.localhost:${port}`,
     key: ownKey(dataDir),
     dataDir,
+    /** What Torii says when it runs in the background. */
+    logFile: join(dataDir, "torii.log"),
     workspacesDir: join(dataDir, "workspaces"),
     migrationsDir: installed ? join(import.meta.dirname, "migrations") : join(root, "apps/server/migrations"),
     panelDir: installed ? join(import.meta.dirname, "panel") : join(root, "apps/web/dist"),

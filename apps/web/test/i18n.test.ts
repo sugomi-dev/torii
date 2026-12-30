@@ -23,7 +23,9 @@ test.each(translations)("%s has every text, with the same variables", (file) => 
 test.each(translations)("%s covers what the server says to the user", (file) => {
   const dictionary: Record<string, string> = read(file.replace(".json", ".server.json"));
   for (const [from, to] of Object.entries(dictionary)) assert.deepEqual(slots(to), slots(from), from);
-  const said = globSync("server/src/**/*.ts", { cwd: apps }).flatMap((f) =>
+  // These only speak in the terminal, which is in English.
+  const terminal = /server\/src\/(main|engine|platform\/service)\.ts$|server\/src\/doctor\//;
+  const said = globSync("server/src/**/*.ts", { cwd: apps }).filter((f) => !terminal.test(f)).flatMap((f) =>
     [...readFileSync(join(apps, f), "utf8").matchAll(/(?:new Refused\(|detail: |return (?=["`]It works)|label: )("[^"]*"|`(?:[^`$]|\$\{[^}`]*\})*`)/g)]
       .map((m) => m[1]!.slice(1, -1).replace(/\$\{[^}]*\}/g, "500")));
   assert.ok(said.length > 25, `found only ${said.length}`);

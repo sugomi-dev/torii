@@ -136,6 +136,7 @@
         "apps/web/src/main.tsx",
         "apps/server/src/main.ts"
       ],
+      "apps/server/src/engine.ts",
       [
         "apps/web/src/App.tsx",
         "apps/server/src/app.ts"
@@ -145,6 +146,7 @@
       "apps/server/src/router.ts",
       "apps/server/src/*/router.ts",
       "apps/server/src/api/trpc.ts",
+      "apps/server/src/doctor",
       "apps/server/src/torii.ts",
       "apps/server/src/repositories.ts",
       "apps/server/src/inbox",
@@ -184,7 +186,8 @@
           "apps/server/src/follows/rules.ts",
           "apps/server/src/flows/steps.ts",
           "apps/server/src/knowledge/rules.ts",
-          "apps/server/src/knowledge/prompts.ts"
+          "apps/server/src/knowledge/prompts.ts",
+          "apps/server/src/doctor/report.ts"
         ],
         "only": [
           "apps/server/src/platform/refused.ts",
@@ -347,7 +350,7 @@
         "id": "http-at-the-edge",
         "from": "apps/server/src",
         "exceptFrom": [
-          "apps/server/src/main.ts",
+          "apps/server/src/engine.ts",
           "apps/server/src/app.ts"
         ],
         "packages": [
@@ -431,7 +434,8 @@
           "reviews",
           "inbox",
           "tools",
-          "knowledge"
+          "knowledge",
+          "doctor"
         ],
         "decision": "domains",
         "why": "a folder is a domain of Torii, not a kind of file"
