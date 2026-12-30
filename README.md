@@ -4,9 +4,9 @@
 
 <p align="center">
   <a href="https://torii.sugomi.dev">Website</a> ·
-  <a href="#install">Install</a> ·
+  <a href="https://torii.sugomi.dev/docs/">Docs</a> ·
   <a href="https://github.com/sugomi-dev/torii/blob/main/CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/sugomi-dev/torii/blob/main/docs/security.md">Security</a> ·
+  <a href="https://torii.sugomi.dev/docs/security">Security</a> ·
   <a href="https://github.com/sugomi-dev/torii/blob/main/CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -32,20 +32,9 @@ torii
 
 A window opens. **Settings** shows what was found on your computer, and tests each program. Then paste the link of any pull request, even your own.
 
-Torii works while it is running. When it starts, it catches up with what was asked in the meantime. Run `torii` again to get the window back.
+Torii works while it is running. `torii --activate` [keeps it on](https://torii.sugomi.dev/docs/background) in the background, and `torii doctor` says [what is wrong](https://torii.sugomi.dev/docs/troubleshooting) when something is.
 
-To keep it on without a terminal:
-
-```sh
-torii --activate    # stays on in the background, and starts by itself
-torii               # now only opens the panel
-torii --deactivate  # turns it off
-```
-
-It starts with the computer on Linux (it needs systemd), when you sign in on macOS, and with WSL on Windows. After an update, `torii` starts the new version.
-
-**Something wrong?** `torii doctor` checks the programs, the sign-ins, the database and the last failures, and says how to fix what it can. Paste what it writes in
-[an issue](https://github.com/sugomi-dev/torii/issues/new): names of repositories and accounts, e-mails and tokens are taken out, but read it before you send it.
+The [docs](https://torii.sugomi.dev/docs/) go through everything, in English and [Portuguese](https://torii.sugomi.dev/docs/pt-br/).
 
 ## How it works
 
@@ -88,7 +77,7 @@ change can be undone, and what is on the list is what gets published.
 - **On your computer:** each AI is limited to the folder of its review, and **Test** in Settings checks it. Reviews and settings stay in `~/.local/share/torii`.
 
 Only review code of others with an AI if you may send it there. And an AI that reads untrusted code can be talked into things, so
-[how Torii keeps things apart](https://github.com/sugomi-dev/torii/blob/main/docs/security.md) is worth a read. Found a hole?
+[how Torii keeps things apart](https://torii.sugomi.dev/docs/security) is worth a read. Found a hole?
 [Tell us in private](https://github.com/sugomi-dev/torii/blob/main/SECURITY.md).
 
 ## License
