@@ -32,8 +32,20 @@ torii
 
 A window opens. **Settings** shows what was found on your computer, and tests each program. Then paste the link of any pull request, even your own.
 
-Torii works while it is running. When it starts, it catches up with what was asked in the meantime. Run `torii` again to get the window back, and
-`torii --help` for the options.
+Torii works while it is running. When it starts, it catches up with what was asked in the meantime. Run `torii` again to get the window back.
+
+To keep it on without a terminal:
+
+```sh
+torii --activate    # stays on in the background, and starts by itself
+torii               # now only opens the panel
+torii --deactivate  # turns it off
+```
+
+It starts with the computer on Linux (it needs systemd), when you sign in on macOS, and with WSL on Windows. After an update, `torii` starts the new version.
+
+**Something wrong?** `torii doctor` checks the programs, the sign-ins, the database and the last failures, and says how to fix what it can. Paste what it writes in
+[an issue](https://github.com/sugomi-dev/torii/issues/new): names of repositories and accounts, e-mails and tokens are taken out, but read it before you send it.
 
 ## How it works
 

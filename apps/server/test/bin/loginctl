@@ -1,0 +1,3 @@
+#!/usr/bin/env node
+// Stands in for loginctl: the services of the user already run without them.
+console.log("yes");

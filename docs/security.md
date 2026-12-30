@@ -25,6 +25,11 @@ A pull request is untrusted input, and it is read by an AI that can be talked in
 - The AIs never get that token. They start without the variables of your terminal, except the few they need.
 - Each AI uses its own sign-in. Torii doesn't read or change the settings of `gh`, Claude Code or Codex.
 
+**In the background**
+
+- `torii --activate` makes a service of your user, not of the system. Its file has your `PATH` and the folders of the programs, and never a token.
+- Its log is in `~/.local/share/torii/torii.log`. It can have names of repositories, and stays there: nothing is sent anywhere.
+
 **The panel**
 
 - It only answers this computer, at `127.0.0.1`. Each window opens with a link that works once, for 2 minutes, and other sites can't use it.

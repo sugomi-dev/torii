@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// Stands in for systemd: really starts what the unit says, and nothing else of the computer.
+import { spawn } from "node:child_process";
+import { appendFileSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+const home = process.env.HOME;
+const args = process.argv.slice(3);
+appendFileSync(`${home}/systemctl-asked`, `${args.join(" ")}\n`);
+if (existsSync(`${home}/no-systemd`)) { console.error("Failed to connect to bus"); process.exit(1); }
+const pid = `${home}/service-pid`;
+const stop = async () => {
+  if (!existsSync(pid)) return;
+  const old = Number(readFileSync(pid, "utf8"));
+  rmSync(pid);
+  try { process.kill(old, "SIGTERM"); for (;;) { process.kill(old, 0); await new Promise((r) => setTimeout(r, 50)); } } catch { /* gone */ }
+};
+if (args[0] === "disable" || args[0] === "restart") await stop();
+if (args[0] === "restart") {
+  const unit = readFileSync(`${home}/.config/systemd/user/torii.service`, "utf8");
+  const plain = (text) => text.replace(/\\(.)/g, "$1").replaceAll("%%", "%");
+  const [node, script] = [...unit.match(/^ExecStart=(.*)$/m)[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => plain(m[1]).replaceAll("$$", "$"));
+  const env = Object.fromEntries([...unit.matchAll(/^Environment="(.*)"$/gm)].map((m) => plain(m[1])).map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
+  const log = openSync(plain(unit.match(/^StandardOutput=append:(.*)$/m)[1]), "a");
+  const child = spawn(node, [script, "--background"], { detached: true, stdio: ["ignore", log, log], env: { HOME: home, ...env } });
+  child.unref();
+  writeFileSync(pid, String(child.pid));
+}
+if (args[0] === "show") console.log("ActiveState=active\nSubState=running");
