@@ -1,6 +1,6 @@
 # Security
 
-Found a way around what the [security page](docs/security.md) promises? Please don't open an issue. Report it in
+Found a way around what the [security page](https://torii.sugomi.dev/docs/security) promises? Please don't open an issue. Report it in
 private, in **Security → Report a vulnerability** of this repository, or write to contact@sugomi.dev.
 
 Say what someone could do with it and how to reproduce it. Never send real tokens, keys or private code.

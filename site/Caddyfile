@@ -11,20 +11,31 @@
 
 	root * /srv
 	encode zstd gzip
+	@site not path /docs/*
+	header @site Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+	# There, the colors of the code are in the style of each word.
+	@docs path /docs/*
+	header @docs Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'"
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'self'"
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Content-Type-Options nosniff
 		-Server
 		# Asks if it changed on every visit, so a new version shows at once.
 		Cache-Control no-cache
 	}
+	redir /docs /docs/ permanent
+	handle /docs/* {
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
 	@heavy path /fonts/*.woff2 /video/*
 	header @heavy Cache-Control "public, max-age=2592000"
 
 	file_server
 	handle_errors {
-		rewrite * /index.html
+		rewrite @docs /docs/404.html
+		rewrite @site /index.html
 		file_server
 	}
 }

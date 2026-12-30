@@ -8,7 +8,9 @@
         "apps/web/src/main.tsx",
         "apps/server/drizzle.config.ts",
         "scripts/pack.ts",
-        "site/public/copy.js"
+        "site/public/copy.js",
+        "site/docs/.vitepress/config.ts",
+        "site/docs/.vitepress/theme/index.ts"
       ]
     }
   },
