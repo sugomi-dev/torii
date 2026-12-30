@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { examine } from "./doctor/doctor.ts";
 import { startEngine, writeLog } from "./engine.ts";
-import { loadConfig } from "./platform/config.ts";
+import { type Config, loadConfig } from "./platform/config.ts";
 import { Refused } from "./platform/refused.ts";
 import { announced, linkOf, whenReady } from "./platform/running.ts";
-import { commandOf, inWsl, isActive, service, terminalOnly } from "./platform/service.ts";
+import { type Service, commandOf, inWsl, isActive, service, terminalOnly } from "./platform/service.ts";
+import { update } from "./platform/update.ts";
 import { openWindow } from "./platform/window.ts";
 
 const HELP = `Torii reads the pull requests that wait for your review, with the gh, claude and codex of this computer.
@@ -15,6 +16,7 @@ const HELP = `Torii reads the pull requests that wait for your review, with the 
 
   torii --activate    keeps Torii running in the background, also after a restart of the computer
   torii --deactivate  stops it, and doesn't start it by itself anymore
+  torii update        installs the newest version, and starts it if Torii is on in the background
   torii doctor        looks for what is wrong, and writes a report to ask for help with
 
   torii --version
@@ -27,7 +29,7 @@ const HELP_URL = "https://github.com/sugomi-dev/torii/issues/new";
 
 const args = process.argv.slice(2);
 const has = (name: string) => args.includes(`--${name}`) || args.includes(name);
-const known = ["no-open", "version", "help", "activate", "deactivate", "doctor", "background"].flatMap((n) => [`--${n}`, n]);
+const known = ["no-open", "version", "help", "activate", "deactivate", "update", "doctor", "background"].flatMap((n) => [`--${n}`, n]);
 const unknown = args.find((a) => !known.includes(a));
 const version: string = JSON.parse(readFileSync(join(import.meta.dirname, "../package.json"), "utf8")).version;
 
@@ -55,10 +57,38 @@ async function deactivate() {
   console.log("Torii is off, and doesn't start by itself anymore. Your reviews and settings are kept.");
 }
 
+async function upgrade() {
+  const newest = await update(join(import.meta.dirname, ".."), version);
+  if (!newest) console.log(`Torii ${version} is the newest version.`);
+  const config = loadConfig();
+  const running = announced(config);
+  const system = service();
+  const now = newest ?? version;
+  // Also when it was npm that updated it, and the one in the background is still the old one.
+  if (isActive(system) && (!running || (running.background && running.version !== now))) {
+    if (!(await again(config, system))) throw stuck(`Torii ${now} is installed, but doesn't answer.`);
+    return console.log(`Torii ${now} is on in the background. Reviews that were running go on.`);
+  }
+  if (running && running.version !== now) return console.log(`Torii ${now} is installed, but ${running.version} is still open in a terminal. Close it there with Ctrl+C, and run torii again.`);
+  if (newest) console.log(`Torii ${newest} is installed.`);
+}
+
 async function doctor() {
   const { report, healthy } = await examine(loadConfig(), version);
   console.log(`${report}\n\n${healthy ? "Nothing here keeps Torii from working." : "Start with the lines marked ✗."}\nTo ask for help, paste this in ${HELP_URL}\nThe names of repositories and accounts were taken out, but read it before you send it.`);
   process.exitCode = healthy ? 0 : 1;
+}
+
+/** Starts the one in the background again, with the folders and variables of now. The link of the new one, or null when it doesn't answer. */
+async function again(config: Config, system: Service) {
+  const before = announced(config);
+  await system.install(commandOf(config.logFile));
+  for (let i = 0; i < 40; i++) {
+    const now = announced(config);
+    if (now && now.pid !== before?.pid) return whenReady(config);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
 }
 
 async function open() {
@@ -68,9 +98,7 @@ async function open() {
   const system = service();
   if (isActive(system) && (!there || (running!.background && running!.version !== version))) {
     console.log(there ? "Torii was updated, so it starts again." : "Torii should be on in the background, so it starts again.");
-    // Also takes the new folders of an update.
-    await system.install(commandOf(config.logFile));
-    const link = await whenNew();
+    const link = await again(config, system);
     if (!link) throw stuck("It doesn't answer.");
     return show(link);
   }
@@ -80,15 +108,6 @@ async function open() {
   const { link } = await startEngine(config, version, false);
   console.log("Torii is running. Keep this open, or press Ctrl+C to stop it. To keep it on in the background: torii --activate");
   await show(link());
-
-  async function whenNew() {
-    for (let i = 0; i < 40; i++) {
-      const now = announced(config);
-      if (now && now.pid !== running?.pid) return whenReady(config);
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    return null;
-  }
 }
 
 /** What the system starts. */
@@ -105,6 +124,7 @@ try {
   if (has("help")) console.log(HELP);
   else if (has("version")) console.log(version);
   else if (has("doctor")) await doctor();
+  else if (has("update")) await upgrade();
   else if (has("deactivate")) await deactivate();
   else if (has("activate")) await activate();
   else if (has("background")) await background();

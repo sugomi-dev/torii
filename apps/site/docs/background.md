@@ -35,11 +35,16 @@ It stops, and doesn't start by itself anymore. Your reviews, settings and notes 
 ## Update
 
 ```sh
-npm install -g @sugomi-js/torii@latest
-torii
+torii update
 ```
 
-The second command notices the new version, and starts it before opening the panel.
+It installs the newest version from npm and, if Torii is on in the background, starts it again. A review that was running goes on, repeating the step it was in. If Torii is open in a terminal, close it there and run `torii` again.
+
+It updates the copies installed with `npm install -g`. For another way, such as pnpm, use that program: the next `torii` notices the new version, and starts it.
+
+::: info Coming from 0.4.0 or older
+Those don't have this command yet. Once, run `npm install -g @sugomi-js/torii@latest` and then `torii`.
+:::
 
 ## Sign-ins and variables
 

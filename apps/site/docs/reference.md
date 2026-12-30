@@ -8,6 +8,7 @@
 | `torii --no-open` | Shows the address instead of opening a window. |
 | `torii --activate` | Keeps it on in the background, also after a restart. |
 | `torii --deactivate` | Turns the background off. |
+| `torii update` | Installs the newest version, and starts it again if it is on in the background. |
 | `torii doctor` | Looks for what is wrong. Exits with 1 when something keeps Torii from working. |
 | `torii --version` | Shows the installed version. |
 | `torii --help` | Shows the commands. |
