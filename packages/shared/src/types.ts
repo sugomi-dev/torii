@@ -65,7 +65,9 @@ export interface Flow {
 }
 
 export type NodeStatus = "pending" | "running" | "waiting" | "done" | "failed" | "skipped";
-export type RunStatus = "running" | "waiting" | "done" | "failed" | "discarded" | "cancelled";
+/** How a pull request ended on GitHub, which also ends its review. */
+export type PullEnd = "merged" | "closed";
+export type RunStatus = "running" | "waiting" | "done" | "failed" | "discarded" | "cancelled" | PullEnd;
 
 export interface NodeState {
   nodeId: string;

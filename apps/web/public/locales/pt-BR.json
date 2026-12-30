@@ -7,7 +7,9 @@
     "failed": "Falhou",
     "skipped": "Pulado",
     "discarded": "Descartada",
-    "cancelled": "Cancelada"
+    "cancelled": "Cancelada",
+    "merged": "PR mergeada",
+    "closed": "PR fechada"
   },
   "severity": {
     "critical": "crítica",

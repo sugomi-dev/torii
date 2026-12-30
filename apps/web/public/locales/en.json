@@ -7,7 +7,9 @@
     "failed": "Failed",
     "skipped": "Skipped",
     "discarded": "Discarded",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "merged": "Pull request merged",
+    "closed": "Pull request closed"
   },
   "severity": {
     "critical": "critical",

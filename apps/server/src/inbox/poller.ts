@@ -64,6 +64,7 @@ export class Poller {
         for (const p of await this.#d.pulls.all()) if (!current.has(`${p.repo}#${p.number}`)) await this.#d.pulls.remove(p.repo, p.number);
         await this.#d.settings.set("last_poll", String(startedAt));
       }
+      failed = (await this.#endAll(account.github)) ?? failed;
       failed = (await this.#followAll(account.github)) ?? failed;
       this.error = failed;
     } catch (e) {
@@ -71,6 +72,19 @@ export class Poller {
     }
     this.lastAt = Date.now();
     this.#d.executor.emit("event", { type: "change", runId: null });
+  }
+
+  /** Ends the reviews of pull requests that were merged or closed: nobody waits for them anymore. */
+  async #endAll(github: GitHub): Promise<string | null> {
+    let failed: string | null = null;
+    await Promise.all((await this.#d.runs.open()).map(async ({ id, createdAt, pull: { repo, number } }) => {
+      try {
+        const end = await github.ended(repo, number);
+        // One that had already ended when the review started was asked for by the user, with its link.
+        if (end && end.at > createdAt) await this.#d.executor.cancel(id, end.how);
+      } catch (e) { if (!(e instanceof Refused)) failed = `${repo}#${number}: ${(e as Error).message}`; }
+    }));
+    return failed;
   }
 
   /** Starts another round where the author answered or changed something, once they stop for a while. */

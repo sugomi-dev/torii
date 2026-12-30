@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { ENGINE_NAME } from "@torii/shared";
-import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, ReviewEvent, Run, Thread } from "@torii/shared";
+import type { ChatMessage, Engine, Finding, FlowNode, FollowUp, LogLine, Pull, PullEnd, ReviewEvent, Run, Thread } from "@torii/shared";
 import { type FlowKind, flowOf } from "@torii/shared/flow";
 import { type Engines, type Job, LimitReached } from "../engines/engines.ts";
 import type { Flows } from "../flows/flows.ts";
@@ -146,12 +146,15 @@ export class Executor extends EventEmitter<{ event: [ExecutorEvent] }> {
     for (const c of [...this.#aborts.values(), ...this.#chats.values()]) c.abort();
   }
 
-  cancel(runId: string) {
+  /** Because the user wants, or because the pull request ended. What was found stays, for whoever wants to read it. */
+  cancel(runId: string, status: "cancelled" | PullEnd = "cancelled") {
     return this.#locked(runId, async () => {
       const run = await this.#openRun(runId);
       const states = await this.#d.runs.nodes(runId);
       if (states.some((s) => s.status === "running" && this.#nodeOf(run, s.nodeId).type === "publish")) throw new Refused("It is already being published.");
-      await this.#end(runId, "cancelled");
+      const waiting = status !== "cancelled" && states.find((s) => s.status === "waiting");
+      if (waiting) await this.#d.runs.setNode(runId, waiting.nodeId, "done");
+      await this.#end(runId, status);
     });
   }
 
