@@ -42,7 +42,7 @@ It installs the newest version from npm and, if Torii is on in the background, s
 
 It updates the copies installed with `npm install -g`. For another way, such as pnpm, use that program: the next `torii` notices the new version, and starts it.
 
-::: info Coming from 0.4.0 or older
+::: info Coming from 0.5.0 or older
 Those don't have this command yet. Once, run `npm install -g @sugomi-js/torii@latest` and then `torii`.
 :::
 
